@@ -59,6 +59,9 @@ var manifestPackages = []manifestPackage{
 	{"elixir", []location{
 		{"elixir/mix.exs", regexp.MustCompile(`@version "([^"]+)"`)},
 	}},
+	{"java", []location{
+		{"java/pom.xml", regexp.MustCompile(`(?m)^  <version>([^<]+)</version>`)},
+	}},
 }
 
 const (
@@ -107,7 +110,7 @@ func run(args []string, stdout io.Writer) error {
 }
 
 // bump updates manifests under root and returns `<package>_tag=<tag>` lines in
-// the order go, ruby, python, js, rust, elixir, php.
+// the order go, ruby, python, js, rust, elixir, java, php.
 func bump(root string, tags []string) ([]string, error) {
 	var (
 		lines   []string

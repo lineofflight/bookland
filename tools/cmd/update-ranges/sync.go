@@ -19,6 +19,7 @@ var copyTargets = []string{
 	"python/src/bookland/data/ranges.json",
 	"rust/ranges.json",
 	"elixir/priv/ranges.json",
+	"java/src/main/resources/io/github/lineofflight/bookland/ranges.json",
 }
 
 // jsTarget is generated from root ranges.json by renderJS.

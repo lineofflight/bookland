@@ -27,6 +27,7 @@ jobs:
       js_tag: ${{ steps.update.outputs.js_tag }}
       rust_tag: ${{ steps.update.outputs.rust_tag }}
       elixir_tag: ${{ steps.update.outputs.elixir_tag }}
+      java_tag: ${{ steps.update.outputs.java_tag }}
       php_tag: ${{ steps.update.outputs.php_tag }}
     steps:
       - uses: actions/checkout@v5
@@ -83,6 +84,7 @@ jobs:
             ${{ needs.update.outputs.js_tag }}
             ${{ needs.update.outputs.rust_tag }}
             ${{ needs.update.outputs.elixir_tag }}
+            ${{ needs.update.outputs.java_tag }}
             ${{ needs.update.outputs.php_tag }}
         run: |
           git config user.name "github-actions[bot]"
@@ -94,6 +96,7 @@ jobs:
   publish:
     needs: [update, release]
     uses: ./.github/workflows/publish.yml
+    secrets: inherit
     permissions:
       contents: read
       id-token: write
@@ -110,3 +113,5 @@ jobs:
       rust_tag: ${{ needs.update.outputs.rust_tag }}
       elixir: true
       elixir_tag: ${{ needs.update.outputs.elixir_tag }}
+      java: true
+      java_tag: ${{ needs.update.outputs.java_tag }}
