@@ -1,6 +1,6 @@
 # Bookland
 
-Bookland is a zero-dependency, immutable, offline ISBN-10 and ISBN-13 library across seven languages: Go, Ruby, Python, JavaScript/TypeScript, Rust, Elixir, and PHP.
+Immutable, offline ISBN-10 and ISBN-13 library across seven languages: Go, Ruby, Python, JavaScript/TypeScript, Rust, Elixir, and PHP.
 
 Every implementation ships an embedded snapshot of the International ISBN Agency's range table ([`ranges.json`](ranges.json)), runs entirely offline with no runtime dependencies or mutable global state, and passes the shared conformance suite in [`spec/tests.json`](spec/tests.json). An explicit JSON loader lets callers supply a fresher `ranges.json` snapshot without mutating the embedded default.
 
@@ -31,9 +31,10 @@ Each package versions independently using SemVer (`MAJOR.MINOR.PATCH`), bumping 
 
 ## Updating Ranges
 
+A nightly workflow fetches the Agency's range table, syncs it into every package, bumps `PATCH` versions, and publishes when ranges change. To run it locally:
+
 ```bash
-(cd tools && go run ./cmd/update-ranges)
-(cd tools && go run ./cmd/update-ranges --if-changed)
+(cd tools && go run ./cmd/update-ranges --if-changed --sync)
 ```
 
 ## License
