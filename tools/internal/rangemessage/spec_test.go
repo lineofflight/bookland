@@ -70,7 +70,7 @@ type decodeCase struct {
 
 func TestRootRangesAndConformanceSpec(t *testing.T) {
 	t.Parallel()
-	root := filepath.Join("..", "..")
+	root := filepath.Join("..", "..", "..")
 	rangesBytes, err := os.ReadFile(filepath.Join(root, "ranges.json"))
 	if err != nil {
 		t.Fatalf("read ranges.json: %v", err)

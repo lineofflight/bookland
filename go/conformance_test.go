@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/lineofflight/bookland"
+	"github.com/lineofflight/bookland/go"
 )
 
 type conformanceSuite struct {
@@ -78,7 +78,7 @@ func deref(s *string) string {
 func TestConformanceSpec(t *testing.T) {
 	t.Parallel()
 
-	raw, err := os.ReadFile(filepath.Join("spec", "tests.json"))
+	raw, err := os.ReadFile(filepath.Join("..", "spec", "tests.json"))
 	if err != nil {
 		t.Fatalf("read spec/tests.json: %v", err)
 	}
