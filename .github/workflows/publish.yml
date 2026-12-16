@@ -239,6 +239,11 @@ jobs:
           gpg-passphrase: MAVEN_GPG_PASSPHRASE
       - name: Verify tag
         run: test "${TAG#java/v}" = "$(mvn -B -q help:evaluate -Dexpression=project.version -DforceStdout)"
+      - name: Ensure GPG public key is published
+        run: |
+          FPR="$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr:/ {print $10; exit}')"
+          gpg --keyserver hkps://keyserver.ubuntu.com --send-keys "$FPR" || true
+          gpg --keyserver hkps://keys.openpgp.org --send-keys "$FPR" || true
       - run: mvn -B verify
       - run: mvn -B deploy -Prelease -DskipTests
         env:
