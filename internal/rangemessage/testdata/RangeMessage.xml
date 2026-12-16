@@ -1,0 +1,54 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!DOCTYPE ISBNRangeMessage [
+<!ELEMENT ISBNRangeMessage (MessageSource?, MessageSerialNumber?, MessageDate, EAN.UCCPrefixes, RegistrationGroups) >
+]>
+<ISBNRangeMessage>
+  <MessageSource>International ISBN Agency</MessageSource>
+  <MessageSerialNumber>test-serial-001</MessageSerialNumber>
+  <MessageDate>Wed, 16 Dec 2026 09:00:00 UTC</MessageDate>
+  <EAN.UCCPrefixes>
+    <EAN.UCC>
+      <Prefix>979</Prefix>
+      <Agency>International ISBN Agency</Agency>
+      <Rules>
+        <Rule><Range>0000000-0999999</Range><Length>0</Length></Rule>
+        <Rule><Range>1000000-1299999</Range><Length>2</Length></Rule>
+        <Rule><Range>8000000-8999999</Range><Length>1</Length></Rule>
+      </Rules>
+    </EAN.UCC>
+    <EAN.UCC>
+      <Prefix>978</Prefix>
+      <Agency>International ISBN Agency</Agency>
+      <Rules>
+        <Rule><Range>0000000-5999999</Range><Length>1</Length></Rule>
+        <Rule><Range>6000000-6999999</Range><Length>0</Length></Rule>
+        <Rule><Range>7000000-7999999</Range><Length>1</Length></Rule>
+      </Rules>
+    </EAN.UCC>
+  </EAN.UCCPrefixes>
+  <RegistrationGroups>
+    <Group>
+      <Prefix>979-8</Prefix>
+      <Agency>United States</Agency>
+      <Rules>
+        <Rule><Range>8850000-8999999</Range><Length>5</Length></Rule>
+      </Rules>
+    </Group>
+    <Group>
+      <Prefix>978-611</Prefix>
+      <Agency>Thailand</Agency>
+      <Rules>
+        <Rule><Range>0000000-9999999</Range><Length>0</Length></Rule>
+      </Rules>
+    </Group>
+    <Group>
+      <Prefix>978-0</Prefix>
+      <Agency>English language</Agency>
+      <Rules>
+        <Rule><Range>0000000-1999999</Range><Length>2</Length></Rule>
+        <Rule><Range>2000000-6999999</Range><Length>3</Length></Rule>
+        <Rule><Range>7000000-9999999</Range><Length>0</Length></Rule>
+      </Rules>
+    </Group>
+  </RegistrationGroups>
+</ISBNRangeMessage>
