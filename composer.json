@@ -1,0 +1,39 @@
+{
+    "name": "lineofflight/bookland",
+    "description": "Immutable, offline ISBN-10 and ISBN-13 library",
+    "type": "library",
+    "license": "MIT",
+    "keywords": [
+        "isbn",
+        "isbn-10",
+        "isbn-13",
+        "bookland"
+    ],
+    "homepage": "https://github.com/lineofflight/bookland",
+    "authors": [
+        {
+            "name": "Hakan Ensari",
+            "email": "hakanensari@gmail.com"
+        }
+    ],
+    "require": {
+        "php": ">=8.2"
+    },
+    "require-dev": {
+        "phpstan/phpstan": "^2.1",
+        "phpunit/phpunit": "^11.5"
+    },
+    "autoload": {
+        "psr-4": {
+            "LineOfFlight\\Bookland\\": "php/src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "LineOfFlight\\Bookland\\Tests\\": "php/tests/"
+        }
+    },
+    "config": {
+        "sort-packages": true
+    }
+}
