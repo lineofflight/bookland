@@ -29,10 +29,11 @@ var fixtures = map[string]string{
   }
 }
 `,
-	"rust/Cargo.toml": "[package]\nname = \"bookland\"\nversion = \"1.0.0\"\nedition = \"2021\"\n",
-	"rust/Cargo.lock": "version = 3\n\n[[package]]\nname = \"bookland\"\nversion = \"1.0.0\"\n",
-	"elixir/mix.exs":  "defmodule Bookland.MixProject do\n  @version \"1.0.0\"\nend\n",
-	"java/pom.xml":    "<project>\n  <artifactId>bookland</artifactId>\n  <version>1.0.0</version>\n  <dependencies>\n    <dependency>\n      <version>5.14.5</version>\n    </dependency>\n  </dependencies>\n</project>\n",
+	"rust/Cargo.toml":                     "[package]\nname = \"bookland\"\nversion = \"1.0.0\"\nedition = \"2021\"\n",
+	"rust/Cargo.lock":                     "version = 3\n\n[[package]]\nname = \"bookland\"\nversion = \"1.0.0\"\n",
+	"elixir/mix.exs":                      "defmodule Bookland.MixProject do\n  @version \"1.0.0\"\nend\n",
+	"java/pom.xml":                        "<project>\n  <artifactId>bookland</artifactId>\n  <version>1.0.0</version>\n  <dependencies>\n    <dependency>\n      <version>5.14.5</version>\n    </dependency>\n  </dependencies>\n</project>\n",
+	"dotnet/src/Bookland/Bookland.csproj": "<Project Sdk=\"Microsoft.NET.Sdk\">\n  <PropertyGroup>\n    <Version>1.0.0</Version>\n  </PropertyGroup>\n</Project>\n",
 }
 
 func writeFixtures(t *testing.T) string {
@@ -76,6 +77,7 @@ func TestBumpFirstRelease(t *testing.T) {
 		"rust_tag=rust/v1.0.0",
 		"elixir_tag=elixir/v1.0.0",
 		"java_tag=java/v1.0.0",
+		"dotnet_tag=dotnet/v1.0.0",
 		"php_tag=v1.1.0",
 	}
 	if !slices.Equal(got, want) {
@@ -99,6 +101,7 @@ func TestBumpReleasedPackages(t *testing.T) {
 		"rust/v1.0.0",
 		"elixir/v0.9.0",
 		"java/v1.0.0",
+		"dotnet/v1.0.0",
 		"v1.1.0", "v1.1.1",
 	}, legacyRootTags...)
 
@@ -114,6 +117,7 @@ func TestBumpReleasedPackages(t *testing.T) {
 		"rust_tag=rust/v1.0.1",
 		"elixir_tag=elixir/v1.0.0",
 		"java_tag=java/v1.0.1",
+		"dotnet_tag=dotnet/v1.0.1",
 		"php_tag=v1.1.2",
 	}
 	if !slices.Equal(got, want) {

@@ -170,6 +170,23 @@ jobs:
           cache-dependency-path: java/pom.xml
       - run: mvn -B verify
 
+  dotnet:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: dotnet
+    steps:
+      - uses: actions/checkout@v5
+      - if: inputs.artifact
+        uses: actions/download-artifact@v5
+        with:
+          name: ${{ inputs.artifact }}
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - run: dotnet test -c Release
+      - run: dotnet pack src/Bookland/Bookland.csproj -c Release -o nupkg
+
   php:
     runs-on: ubuntu-latest
     strategy:
