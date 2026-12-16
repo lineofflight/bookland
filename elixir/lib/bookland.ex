@@ -1,6 +1,6 @@
 defmodule Bookland do
   @moduledoc """
-  Zero-dependency, immutable, offline ISBN-10 and ISBN-13 library.
+  Immutable, offline ISBN-10 and ISBN-13 library.
 
   Bookland handles pure ISBN operations: cleaning, check digits, validation,
   parsing, ISBN-10/ISBN-13 conversion, range-based hyphenation, structural

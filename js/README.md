@@ -1,6 +1,6 @@
 # @lineofflight/bookland
 
-Zero-dependency, immutable, offline ISBN-10 and ISBN-13 library for JavaScript and TypeScript. Runs universally in Node.js, Deno, Bun, browsers, and edge runtimes with an embedded snapshot of the International ISBN Agency range table and a pure JSON loader for custom snapshots without mutating global state.
+Immutable, offline ISBN-10 and ISBN-13 library for JavaScript and TypeScript. Runs universally in Node.js, Deno, Bun, browsers, and edge runtimes with an embedded snapshot of the International ISBN Agency range table and a pure JSON loader for custom snapshots without mutating global state.
 
 For live book metadata, edition records, and library catalogue lookups, see [isbn.io](https://isbn.io).
 

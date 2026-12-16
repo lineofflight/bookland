@@ -1,4 +1,4 @@
-//! Zero-dependency, immutable, offline ISBN-10 and ISBN-13 toolkit.
+//! Immutable, offline ISBN-10 and ISBN-13 library.
 //!
 //! `bookland` provides pure ISBN cleaning, check-digit calculation, validation,
 //! parsing, ISBN-10/ISBN-13 conversion, International ISBN Agency range-based

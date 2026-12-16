@@ -8,7 +8,7 @@ Gem::Specification.new do |spec|
   spec.authors = ["Hakan Ensari"]
   spec.email = ["hakanensari@gmail.com"]
 
-  spec.summary = "Zero-dependency, immutable, offline ISBN-10 and ISBN-13 library"
+  spec.summary = "Immutable, offline ISBN-10 and ISBN-13 library"
   spec.description = "Pure ISBN-10 and ISBN-13 cleaning, check digits, validation, parsing, conversion, range-based hyphenation, structural decoding, and language inference."
   spec.homepage = "https://github.com/lineofflight/bookland"
   spec.license = "MIT"

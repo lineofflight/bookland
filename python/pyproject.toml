@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "bookland"
 version = "1.0.0"
-description = "Zero-dependency, immutable, offline ISBN-10 and ISBN-13 library"
+description = "Immutable, offline ISBN-10 and ISBN-13 library"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10"
