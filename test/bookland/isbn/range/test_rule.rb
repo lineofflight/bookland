@@ -1,15 +1,15 @@
 # frozen_string_literal: true
 
-require 'helper'
-require 'bookland/isbn/range/rule'
+require "helper"
+require "bookland/isbn/range/rule"
 
 module Bookland
   class ISBN
     module Range
       class TestRule < ::MiniTest::Test
         def setup
-          file = File.new('./test/data/RangeMessage.xml')
-          xpath = 'ISBNRangeMessage/RegistrationGroups/Group/Rules/Rule'
+          file = File.new("./test/data/RangeMessage.xml")
+          xpath = "ISBNRangeMessage/RegistrationGroups/Group/Rules/Rule"
           element = REXML::Document.new(file).get_elements(xpath).sample
           @rule = Rule.new(element)
         end

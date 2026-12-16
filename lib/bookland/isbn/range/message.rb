@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
-require 'time'
+require "time"
 
-require 'bookland/isbn/range/group'
-require 'bookland/isbn/range/parsable'
+require "bookland/isbn/range/group"
+require "bookland/isbn/range/parsable"
 
 module Bookland
   class ISBN
@@ -19,40 +19,40 @@ module Bookland
         # @!attribute [r] date
         #   @return [Time]
         attribute :date do
-          Time.parse(element.elements['MessageDate'].text)
+          Time.parse(element.elements["MessageDate"].text)
         end
 
         # @!attribute [r] serial_number
         #   @return [String]
         attribute :serial_number do
-          element.elements['MessageSerialNumber'].text
+          element.elements["MessageSerialNumber"].text
         end
 
         # @!attribute [r] source
         #   @return [String]
         attribute :source do
-          element.elements['MessageSource'].text
+          element.elements["MessageSource"].text
         end
 
         # @!attribute [r] registration_groups
         #   @return [Array<Group>]
         attribute :registration_groups do
-          element.get_elements('RegistrationGroups/Group')
-                 .map { |element| Group.new(element) }
+          element.get_elements("RegistrationGroups/Group")
+            .map { |element| Group.new(element) }
         end
 
         # @return [Regexp]
         def to_regexp
-          memo = { '978' => [], '979' => [] }
+          memo = {"978" => [], "979" => []}
           registration_groups.each do |group|
             memo[group.gs1_prefix_element] << group.to_regexp
           end
 
           subpatterns = memo.map do |gs1_prefix_element, regexps|
-            "(#{gs1_prefix_element}(#{regexps.join('|')}))"
+            "(#{gs1_prefix_element}(#{regexps.join("|")}))"
           end
 
-          Regexp.new("(?:#{subpatterns.join('|')})")
+          Regexp.new("(?:#{subpatterns.join("|")})")
         end
 
         # @param [Message] other
@@ -61,7 +61,7 @@ module Bookland
           date <=> other.date
         end
 
-        alias to_s serial_number
+        alias_method :to_s, :serial_number
       end
     end
   end

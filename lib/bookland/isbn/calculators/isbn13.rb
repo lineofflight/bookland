@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require 'bookland/isbn/calculators/calculator'
+require "bookland/isbn/calculators/calculator"
 
 module Bookland
   class ISBN
@@ -14,8 +14,8 @@ module Bookland
 
         def calculate
           sum = digits.map(&:to_i)
-                      .zip(WEIGHTS)
-                      .reduce(0) { |a, (i, j)| a + i * j }
+            .zip(WEIGHTS)
+            .reduce(0) { |a, (i, j)| a + i * j }
 
           ((10 - sum % 10) % 10).to_s
         end

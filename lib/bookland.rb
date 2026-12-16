@@ -1,3 +1,1 @@
-# frozen_string_literal: true
-
-# require 'bookland/isbn'
+require "bookland/isbn"

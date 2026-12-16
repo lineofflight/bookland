@@ -1,19 +1,10 @@
-# frozen_string_literal: true
-
-require 'bundler/gem_tasks'
-require 'rake/testtask'
-require 'rubocop/rake_task'
-require 'yard'
+require "bundler/gem_tasks"
+require "rake/testtask"
+require "standard/rake"
 
 Rake::TestTask.new do |t|
-  t.libs << 'test'
-  t.pattern = 'test/**/test_*.rb'
+  t.libs << "test"
+  t.test_files = FileList["test/test*.rb"]
 end
 
-RuboCop::RakeTask.new do |task|
-  task.requires << 'rubocop-performance'
-end
-
-YARD::Rake::YardocTask.new
-
-task default: %i[test rubocop]
+task default: %i[test standard]

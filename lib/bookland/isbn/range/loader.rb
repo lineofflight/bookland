@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
-require 'open-uri'
-require 'rexml/document'
+require "open-uri"
+require "rexml/document"
 
-require 'bookland/isbn/range/message'
+require "bookland/isbn/range/message"
 
 module Bookland
   class ISBN
@@ -13,7 +13,7 @@ module Bookland
       #
       # @see https://www.isbn-international.org/range_file_generation
       class Loader
-        URL = 'https://www.isbn-international.org/export_rangemessage.xml'
+        URL = "https://www.isbn-international.org/export_rangemessage.xml"
         private_constant :URL
 
         # @param file [File]

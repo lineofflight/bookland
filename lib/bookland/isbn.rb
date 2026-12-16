@@ -1,41 +1,21 @@
-# frozen_string_literal: true
-
-require 'structure'
-
-require 'bookland/isbn/check_digit'
-require 'bookland/isbn/range/message'
-
-# The International Standard Book Number is a unique numeric identification
-# system for commercial books.
-#
-# @see https://www.isbn-international.org/content/what-isbn
-# @see https://www.kb.se/download/18.71dda82e160c04f1cc412bc/1531827912246/ISBN%20International%20Users%20Manual%20-%207th%20edition.pdf
+# Parses ISBN strings in Ruby
 class ISBN
-  include Structure
-
   class << self
-    # @return [Bookland::ISBN::Range::Message] an ISBN range message provided
-    #   by the International ISBN Agency
-    attr_accessor :range_message
+    attr_accessor :ranges
   end
 
-  attr_reader :digits
+  attr_reader :string
 
-  # @param value [#to_s] a value that we expect to represent an ISBN
-  def initialize(value)
-    @digits = value.to_s.tr(' -', '')
+  def initialize(string)
+    @string = string
   end
 
-  # @!attribute [r]
-  # @return [ISBN::Range::GS1]
-  attribute :gs1 do
-    prefix = if isbn13like?
-               digits.slice(0, 3)
-             elsif isbn10like?
-               '978'
-             end
+  def digits
+    string.tr(" -", "")
+  end
 
-    range_message.find_gs1(prefix)
+  def prefix
+    @prefix ||= ranges.find_prefix(digits.slice(0, 3))
   end
 
   # @!attribute [r]
@@ -77,7 +57,7 @@ class ISBN
 
   # @param separator [String]
   # @return [String] a formatted string representing the ISBN
-  def to_s(separator = '-')
+  def to_s(separator = "-")
     return unless valid?
 
     [gs1, registration_group, registrant, publication, check_digit]
@@ -105,7 +85,7 @@ class ISBN
 
     return unless (rule = gs1.rules.find { |r| r.cover?(digits.slice(3, 7)) })
 
-    range_message.registration_groups.find { |rg| rg.prefix == [gs1_prefix, digits.slice(3, rule.length)].join('-') }
+    range_message.registration_groups.find { |rg| rg.prefix == [gs1_prefix, digits.slice(3, rule.length)].join("-") }
   end
 
   # @!attribute [r]
@@ -165,7 +145,7 @@ class ISBN
     validate!
     return self if isbn13like?
 
-    ISBN.new(['978', agency_element, publisher_element, publication_element]
+    ISBN.new(["978", agency_element, publisher_element, publication_element]
       .join)
   end
 
@@ -176,7 +156,7 @@ class ISBN
   def isbn10
     validate!
     return self if isbn10like?
-    if gs1_prefix == '979'
+    if gs1_prefix == "979"
       raise Error, "can't convert 979-prefixed ISBN to ISBN-10"
     end
 
@@ -187,10 +167,10 @@ class ISBN
   # @return [true]
   # @raise [Bookland::ISBN::Error]
   def validate!
-    raise Error, 'bad format' unless isbnlike?
-    raise Error, 'agency not found' unless agency_element
-    raise Error, 'publisher not found' unless publisher_element
-    raise Error, 'invalid check digit' unless check_digit.valid?
+    raise Error, "bad format" unless isbnlike?
+    raise Error, "agency not found" unless agency_element
+    raise Error, "publisher not found" unless publisher_element
+    raise Error, "invalid check digit" unless check_digit.valid?
 
     true
   end
@@ -237,7 +217,7 @@ class ISBN
   end
 
   def registration_group
-    gs1_prefix ||= '978'
+    gs1_prefix ||= "978"
     1.upto(5).each do |length|
       key2 = @digits.slice(gs1_prefix_length, length)
       found = lookup_table.dig(key1, key2)

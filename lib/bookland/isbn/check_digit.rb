@@ -1,9 +1,7 @@
-# frozen_string_literal: true
+require "structure"
 
-require 'structure'
-
-require 'bookland/isbn/calculators/isbn10'
-require 'bookland/isbn/calculators/isbn13'
+require "bookland/isbn/calculators/isbn10"
+require "bookland/isbn/calculators/isbn13"
 
 module Bookland
   class ISBN
@@ -42,11 +40,11 @@ module Bookland
       private
 
       def calculate_for_isbn10
-        Calculators::ISBN10.calculate(digits.chars[0..8])
+        Calculators::ISBN10.calculate(digits[0..8].chars)
       end
 
       def calculate_for_isbn13
-        Calculators::ISBN13.calculate(digits.chars[0..11])
+        Calculators::ISBN13.calculate(digits[0..11].chars)
       end
     end
   end

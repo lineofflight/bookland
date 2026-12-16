@@ -1,14 +1,14 @@
 # frozen_string_literal: true
 
-require 'helper'
-require 'bookland/isbn/range/message'
+require "helper"
+require "bookland/isbn/range/message"
 
 module Bookland
   class ISBN
     module Range
       class TestMessage < ::MiniTest::Test
         def setup
-          file = File.new('./test/data/RangeMessage.xml')
+          file = File.new("./test/data/RangeMessage.xml")
           element = REXML::Document.new(file).root
           @message = Message.new(element)
         end

@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require 'structure'
+require "structure"
 
 module Bookland
   class ISBN
@@ -9,13 +9,13 @@ module Bookland
       module Fiz
         refine ::Range do
           def to_regexp
-            pattern = ''
+            pattern = ""
             any_digit_count = 0
 
             first.chars.zip(last.chars).each do |(start_digit, stop_digit)|
               if start_digit == stop_digit
                 pattern += start_digit
-              elsif start_digit != '0' || stop_digit != '9'
+              elsif start_digit != "0" || stop_digit != "9"
                 pattern += "[#{start_digit}-#{stop_digit}]"
               else
                 any_digit_count += 1

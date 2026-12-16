@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
-require 'bookland/isbn/range/parsable'
-require 'bookland/isbn/range/rule'
+require "bookland/isbn/range/parsable"
+require "bookland/isbn/range/rule"
 
 module Bookland
   class ISBN
@@ -15,39 +15,39 @@ module Bookland
         # @!attribute [r] agency
         #   @return [String]
         attribute :agency do
-          element.elements['Agency'].text
+          element.elements["Agency"].text
         end
 
         # @!attribute [r] prefix
         #   @return [String]
         attribute :prefix do
-          element.elements['Prefix'].text
+          element.elements["Prefix"].text
         end
 
         # @!attribute [r] rules
         #   @return [Array<Rule>]
         attribute :rules do
-          element.get_elements('Rules/Rule')
-                 .map { |element| Rule.new(element) }
+          element.get_elements("Rules/Rule")
+            .map { |element| Rule.new(element) }
         end
 
         # @return [Regexp]
         def to_regexp
-          subpattern = rules.find_all(&:active?).map(&:to_regexp).join('|')
+          subpattern = rules.find_all(&:active?).map(&:to_regexp).join("|")
           Regexp.new("(#{identifier_element})(#{subpattern})")
         end
 
         # @return [String]
         def gs1_prefix_element
-          prefix.split('-').first
+          prefix.split("-").first
         end
 
         # @return [String]
         def identifier_element
-          prefix.split('-').last
+          prefix.split("-").last
         end
 
-        alias to_s prefix
+        alias_method :to_s, :prefix
       end
     end
   end

@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require 'bookland/isbn/range/parsable'
+require "bookland/isbn/range/parsable"
 
 module Bookland
   class ISBN
@@ -13,13 +13,13 @@ module Bookland
         # @!attribute [r] length
         #   @return [Integer]
         attribute :length do
-          element.elements['Length'].text.to_i
+          element.elements["Length"].text.to_i
         end
 
         # @!attribute [r] range
         #   @return [Range]
         attribute :range do
-          ::Range.new(*element.elements['Range'].text.split('-')
+          ::Range.new(*element.elements["Range"].text.split("-")
                               .map { |val| val[0, length] })
         end
 

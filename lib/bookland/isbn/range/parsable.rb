@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require 'structure'
+require "structure"
 
 module Bookland
   class ISBN

@@ -16,7 +16,7 @@ module Bookland
         end
 
         def calculate
-          raise 'not implemented'
+          raise "not implemented"
         end
       end
     end

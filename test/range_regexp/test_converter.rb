@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
-require 'helper'
-require 'range_regexp/converter'
+require "helper"
+require "range_regexp/converter"
 
 module RangeRegexp
   class TestConverter < ::MiniTest::Test

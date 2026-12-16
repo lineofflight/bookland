@@ -1,14 +1,14 @@
 # frozen_string_literal: true
 
-require 'helper'
-require 'bookland/isbn/range/loader'
+require "helper"
+require "bookland/isbn/range/loader"
 
 module Bookland
   class ISBN
     module Range
       class TestLoader < ::MiniTest::Test
         def setup
-          file = File.new('./test/data/RangeMessage.xml')
+          file = File.new("./test/data/RangeMessage.xml")
           @loader = Loader.new(file)
         end
 

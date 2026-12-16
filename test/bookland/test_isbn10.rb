@@ -1,13 +1,13 @@
 # frozen_string_literal: true
 
-require 'minitest/autorun'
+require "minitest/autorun"
 # require 'bookland/isbn'
 
 module Bookland
   class TestISBN10 < MiniTest::Test
     def setup
       skip
-      @isbn = ISBN.new('0-330-28498-3')
+      @isbn = ISBN.new("0-330-28498-3")
     end
 
     def test_gs1_prefix
@@ -39,7 +39,7 @@ module Bookland
     end
 
     def test_to_s_with_separator
-      assert @isbn.to_s(' ').include?(' ')
+      assert @isbn.to_s(" ").include?(" ")
     end
 
     def test_validation
@@ -47,17 +47,17 @@ module Bookland
     end
 
     def test_bad_format
-      isbn = ISBN.new('97-0-330-28498-3')
+      isbn = ISBN.new("97-0-330-28498-3")
       refute isbn.valid?
     end
 
     def test_unmatched_element
-      isbn = ISBN.new('978-9-330-28498-1')
+      isbn = ISBN.new("978-9-330-28498-1")
       refute isbn.valid?
     end
 
     def test_invalid_check_digit
-      isbn = ISBN.new('978-0-330-28498-3')
+      isbn = ISBN.new("978-0-330-28498-3")
       refute isbn.valid?
     end
 

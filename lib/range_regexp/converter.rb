@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require 'set'
+require "set"
 
 module RangeRegexp
   # Converts a numeric Range to Regexp
@@ -14,7 +14,7 @@ module RangeRegexp
     end
 
     def convert
-      Regexp.new(split_to_patterns.join('|'))
+      Regexp.new(split_to_patterns.join("|"))
     end
 
     private
@@ -54,7 +54,7 @@ module RangeRegexp
     end
 
     def fill_by_nines(int, nines_count)
-      "#{int.to_s[0...-nines_count]}#{'9' * nines_count}".to_i
+      "#{int.to_s[0...-nines_count]}#{"9" * nines_count}".to_i
     end
 
     def fill_by_zeros(int, zeros_count)
@@ -66,13 +66,13 @@ module RangeRegexp
     end
 
     def range_to_pattern(start, stop)
-      pattern = ''
+      pattern = ""
       any_digit_count = 0
 
       start.to_s.chars.zip(stop.to_s.chars).each do |start_digit, stop_digit|
         if start_digit == stop_digit
           pattern += start_digit
-        elsif start_digit != '0' || stop_digit != '9'
+        elsif start_digit != "0" || stop_digit != "9"
           pattern += "[#{start_digit}-#{stop_digit}]"
         else
           any_digit_count += 1
