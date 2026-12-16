@@ -1,0 +1,210 @@
+<?php
+
+declare(strict_types=1);
+
+namespace LineOfFlight\Bookland\Tests;
+
+use Error;
+use LineOfFlight\Bookland\Bookland;
+use LineOfFlight\Bookland\BooklandException;
+use LineOfFlight\Bookland\InvalidCheckDigitException;
+use LineOfFlight\Bookland\InvalidIsbnException;
+use LineOfFlight\Bookland\Isbn;
+use LineOfFlight\Bookland\Ranges;
+use PHPUnit\Framework\TestCase;
+use ReflectionClass;
+use RuntimeException;
+
+final class BooklandTest extends TestCase
+{
+    private const CUSTOM_RANGES_JSON = <<<'JSON'
+        {
+          "source": "https://example.test/ranges.xml",
+          "serial": "custom-serial-1",
+          "date": "Wed, 16 Dec 2026 12:00:00 UTC",
+          "prefixes": {
+            "978": [[0, 999999, 1], [6990000, 6999999, 3]]
+          },
+          "groups": {
+            "978-0": {"name": "Custom English", "ranges": [[0, 9999999, 4]]},
+            "978-699": {"name": "Custom Group", "ranges": [[0, 9999999, 2]]}
+          }
+        }
+        JSON;
+
+    public function testReadonlyClassesAndImmutability(): void
+    {
+        $isbnReflection = new ReflectionClass(Isbn::class);
+        self::assertTrue($isbnReflection->isReadOnly());
+        self::assertTrue($isbnReflection->isFinal());
+
+        $rangesReflection = new ReflectionClass(Ranges::class);
+        self::assertTrue($rangesReflection->isReadOnly());
+        self::assertTrue($rangesReflection->isFinal());
+
+        $booklandReflection = new ReflectionClass(Bookland::class);
+        self::assertTrue($booklandReflection->isReadOnly());
+        self::assertTrue($booklandReflection->isFinal());
+
+        $isbn = Isbn::parse('ISBN 978-0-14-143951-8');
+        self::assertSame('9780141439518', (string) $isbn);
+
+        $this->expectException(Error::class);
+        /** @phpstan-ignore property.readOnlyAssignOutOfClass */
+        $isbn->isbn13 = '0000000000000';
+    }
+
+    public function testIsbnValueObjectFormattingAndEquality(): void
+    {
+        $a = Isbn::parse('978-0-14-143951-8');
+        $b = Isbn::parse('0141439513');
+        self::assertEquals($a, $b);
+        self::assertSame('9780141439518', $a->format());
+        self::assertSame('978-0-14-143951-8', $a->format(hyphenated: true));
+        self::assertSame('0141439513', $a->to10());
+        self::assertSame('0-14-143951-3', $a->to10(hyphenated: true));
+
+        $isbnX = Isbn::parse('0-8044-2957-x');
+        self::assertSame('9780804429573', (string) $isbnX);
+        self::assertSame('978-0-8044-2957-3', $isbnX->format(hyphenated: true));
+        self::assertSame('080442957X', $isbnX->to10());
+        self::assertSame('0-8044-2957-X', $isbnX->to10(hyphenated: true));
+
+        $isbn979 = Isbn::parse('979-10-375-0000-7');
+        self::assertSame('9791037500007', $isbn979->format());
+        self::assertSame('979-10-375-0000-7', $isbn979->format(hyphenated: true));
+        self::assertNull($isbn979->to10());
+        self::assertNull($isbn979->to10(hyphenated: true));
+
+        $unassignedReg = Isbn::parse('9786270000001');
+        self::assertFalse($unassignedReg->assigned);
+        self::assertSame('9786270000001', $unassignedReg->format(hyphenated: true));
+        self::assertSame('6270000009', $unassignedReg->to10());
+        self::assertSame('6270000009', $unassignedReg->to10(hyphenated: true));
+    }
+
+    public function testExceptionHierarchyAndReadonlyFields(): void
+    {
+        self::assertTrue((new ReflectionClass(BooklandException::class))->isSubclassOf(RuntimeException::class));
+        self::assertTrue((new ReflectionClass(InvalidIsbnException::class))->isSubclassOf(BooklandException::class));
+        self::assertTrue((new ReflectionClass(InvalidCheckDigitException::class))->isSubclassOf(BooklandException::class));
+
+        try {
+            Bookland::parse('invalid');
+            self::fail('Expected InvalidIsbnException');
+        } catch (BooklandException $e) {
+            self::assertInstanceOf(InvalidIsbnException::class, $e);
+        }
+
+        try {
+            Bookland::parse('0-8044-2957-3');
+            self::fail('Expected InvalidCheckDigitException');
+        } catch (InvalidCheckDigitException $e) {
+            self::assertSame('0804429573', $e->given);
+            self::assertSame('080442957X', $e->corrected);
+            self::assertSame('9780804429573', $e->isbn13);
+            self::assertStringContainsString('0804429573', $e->getMessage());
+            self::assertStringContainsString('080442957X', $e->getMessage());
+
+            $this->expectException(Error::class);
+            /** @phpstan-ignore property.readOnlyAssignOutOfClass */
+            $e->given = '0000000000';
+        }
+    }
+
+    public function testDefaultRangesMetadataAndCaching(): void
+    {
+        $r1 = Ranges::default();
+        $r2 = Ranges::default();
+
+        self::assertSame($r1, $r2);
+        self::assertNotSame('', $r1->source());
+        self::assertNotSame('', $r1->serial());
+        self::assertNotSame('', $r1->date());
+    }
+
+    public function testCustomRangesFromJsonAndFromFileDoNotMutateDefault(): void
+    {
+        $defaultBefore = Ranges::default();
+        $defaultSerial = $defaultBefore->serial();
+
+        $custom = Ranges::fromJson(self::CUSTOM_RANGES_JSON);
+        self::assertSame('https://example.test/ranges.xml', $custom->source());
+        self::assertSame('custom-serial-1', $custom->serial());
+        self::assertSame('Wed, 16 Dec 2026 12:00:00 UTC', $custom->date());
+
+        self::assertSame('978-0-1414-3951-8', $custom->hyphenate('9780141439518'));
+        self::assertSame('0-1414-3951-3', Bookland::hyphenate('0141439513', $custom));
+
+        $decodedCustom = Bookland::decode('9786990000008', $custom);
+        self::assertNotNull($decodedCustom);
+        self::assertTrue($decodedCustom->assigned);
+        self::assertSame('699', $decodedCustom->group);
+        self::assertSame('Custom Group', $decodedCustom->groupName);
+        self::assertSame('00', $decodedCustom->registrant);
+        self::assertSame('0000', $decodedCustom->publication);
+        self::assertSame('978-699-00-0000-8', $decodedCustom->hyphenated);
+        self::assertSame('699-00-0000-7', $decodedCustom->to10(hyphenated: true));
+        self::assertEquals($decodedCustom, $custom->decode('9786990000008'));
+        self::assertEquals($decodedCustom, Isbn::parse('9786990000008', $custom));
+
+        $tmpFile = tempnam(sys_get_temp_dir(), 'bookland_ranges_');
+        self::assertIsString($tmpFile);
+        try {
+            file_put_contents($tmpFile, self::CUSTOM_RANGES_JSON);
+            $fromFile = Ranges::fromFile($tmpFile);
+            self::assertEquals($custom, $fromFile);
+        } finally {
+            @unlink($tmpFile);
+        }
+
+        self::assertSame($defaultBefore, Ranges::default());
+        self::assertSame($defaultSerial, Ranges::default()->serial());
+        self::assertSame('978-0-14-143951-8', Bookland::hyphenate('9780141439518'));
+
+        $decodedDefault = Bookland::decode('9786990000008');
+        self::assertNotNull($decodedDefault);
+        self::assertFalse($decodedDefault->assigned);
+    }
+
+    public function testMalformedRangesPayloadsAndUnreadableFilesAreRejected(): void
+    {
+        $invalidPayloads = [
+            '',
+            '{not json',
+            '[]',
+            '{}',
+            '{"prefixes": [], "groups": {"978-0": {"name": "English", "ranges": [[0,1999999,2]]}}}',
+            '{"prefixes": {}, "groups": {"978-0": {"name": "English", "ranges": [[0,1999999,2]]}}}',
+            '{"prefixes": {"978": [[0,5999999,1]]}, "groups": {}}',
+            '{"prefixes": {"978": [[0,5999999]]}, "groups": {"978-0": {"name": "English", "ranges": [[0,1999999,2]]}}}',
+            '{"prefixes": {"978": [[0,5999999,1,2]]}, "groups": {"978-0": {"name": "English", "ranges": [[0,1999999,2]]}}}',
+            '{"prefixes": {"978": [[-1,5999999,1]]}, "groups": {"978-0": {"name": "English", "ranges": [[0,1999999,2]]}}}',
+            '{"prefixes": {"978": [[6000000,5999999,1]]}, "groups": {"978-0": {"name": "English", "ranges": [[0,1999999,2]]}}}',
+            '{"prefixes": {"978": [[0,10000000,1]]}, "groups": {"978-0": {"name": "English", "ranges": [[0,1999999,2]]}}}',
+            '{"prefixes": {"978": [[0,5999999,0]]}, "groups": {"978-0": {"name": "English", "ranges": [[0,1999999,2]]}}}',
+            '{"prefixes": {"978": [[0,5999999,8]]}, "groups": {"978-0": {"name": "English", "ranges": [[0,1999999,2]]}}}',
+            '{"prefixes": {"978": [[0,5999999,1.5]]}, "groups": {"978-0": {"name": "English", "ranges": [[0,1999999,2]]}}}',
+            '{"source": 123, "prefixes": {"978": [[0,5999999,1]]}, "groups": {"978-0": {"name": "English", "ranges": [[0,1999999,2]]}}}',
+            '{"prefixes": {"978": [[0,5999999,1]]}, "groups": {"978-0": {"name": 42, "ranges": [[0,1999999,2]]}}}',
+        ];
+
+        foreach ($invalidPayloads as $payload) {
+            try {
+                Ranges::fromJson($payload);
+                self::fail('Expected BooklandException for payload: ' . $payload);
+            } catch (BooklandException) {
+                self::addToAssertionCount(1);
+            }
+        }
+
+        foreach (['', '/nonexistent/path/ranges.json', 'https://example.test/ranges.json'] as $badPath) {
+            try {
+                Ranges::fromFile($badPath);
+                self::fail('Expected BooklandException for path: ' . $badPath);
+            } catch (BooklandException) {
+                self::addToAssertionCount(1);
+            }
+        }
+    }
+}
