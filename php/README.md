@@ -92,10 +92,6 @@ $ranges->decode('9780141439518'); // ?Isbn
 Bookland::decode('9780141439518', $ranges);
 ```
 
-## Versioning
-
-`lineofflight/bookland` follows SemVer (`v1.1.0+` via root git tags). Refreshes to the bundled International ISBN Agency `ranges.json` snapshot ship as patch version bumps.
-
 ## License
 
 MIT.

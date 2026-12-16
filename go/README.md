@@ -86,10 +86,6 @@ ranges.Hyphenate("9780141439518")
 ranges.Decode("9780141439518")
 ```
 
-## Versioning
-
-`github.com/lineofflight/bookland/go` follows SemVer using `go/vMAJOR.MINOR.PATCH` tags starting at `go/v1.0.0`. Refreshes to the embedded International ISBN Agency `ranges.json` snapshot ship as patch version bumps.
-
 ## License
 
 MIT.

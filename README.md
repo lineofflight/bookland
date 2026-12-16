@@ -19,15 +19,19 @@ For live book metadata, edition records, and library catalogue lookups, see [isb
 
 | Language | Path | Package |
 | --- | --- | --- |
-| Go | `go/` | `github.com/lineofflight/bookland/go` |
-| Ruby | `ruby/` | `bookland` |
-| Python | `python/` | `bookland` |
-| JavaScript / TypeScript | `js/` | `@lineofflight/bookland` |
-| Rust | `rust/` | `bookland` |
-| Elixir | `elixir/` | `bookland` |
-| PHP | `php/` (root `composer.json`) | `lineofflight/bookland` |
+| [Go](go/README.md) | `go/` | `github.com/lineofflight/bookland/go` |
+| [Ruby](ruby/README.md) | `ruby/` | `bookland` |
+| [Python](python/README.md) | `python/` | `bookland` |
+| [JavaScript / TypeScript](js/README.md) | `js/` | `@lineofflight/bookland` |
+| [Rust](rust/README.md) | `rust/` | `bookland` |
+| [Elixir](elixir/README.md) | `elixir/` | `bookland` |
+| [PHP](php/README.md) | `php/` (root `composer.json`) | `lineofflight/bookland` |
 
-Each package versions independently using SemVer (`MAJOR.MINOR.PATCH`), bumping `PATCH` on range table updates.
+## Versioning
+
+Each package versions independently using SemVer (`MAJOR.MINOR.PATCH`). `MAJOR` marks breaking API changes and `MINOR` backwards-compatible additions in that language package. `PATCH` covers bug fixes and International ISBN Agency range refreshes, which bump every released package automatically.
+
+Releases are tagged `<lang>/vX.Y.Z`, except PHP, which uses root `vX.Y.Z` tags. Ruby starts at `4.0.0`, PHP at `1.1.0`, and the others at `1.0.0`.
 
 ## Updating Ranges
 
