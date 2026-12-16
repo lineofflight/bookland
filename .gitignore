@@ -1,5 +1,44 @@
+# OS and agent directories
 .DS_Store
-pkg
-.bundle
+.claude/
+.worktrees/
+
+# Go
+*.test
+*.out
+coverage.txt
+/update-ranges
+
+# Ruby
+.bundle/
+pkg/
+*.gem
 Gemfile.lock
-docs
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+build/
+dist/
+*.egg-info/
+
+# JavaScript / TypeScript
+node_modules/
+*.tsbuildinfo
+.npm/
+
+# Rust
+target/
+
+# Elixir
+_build/
+deps/
+*.ez
+erl_crash.dump
+
+# PHP
+vendor/
+.phpunit.cache/
+.phpunit.result.cache
