@@ -22,7 +22,7 @@ For live book metadata, edition records, and library catalogue lookups, see [isb
 | Go | `.` | `github.com/lineofflight/bookland` |
 | Ruby | `ruby/` | `bookland` |
 | Python | `python/` | `bookland` |
-| JavaScript / TypeScript | `js/` | `bookland` |
+| JavaScript / TypeScript | `js/` | `@lineofflight/bookland` |
 | Rust | `rust/` | `bookland` |
 | Elixir | `elixir/` | `bookland` |
 | PHP | `php/` | `lineofflight/bookland` |

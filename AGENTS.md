@@ -20,7 +20,7 @@ Bookland handles pure ISBN operations only: cleaning, check digits, validation, 
 - `internal/rangemessage/` and `cmd/update-ranges/`: Go tooling that fetches `export_rangemessage.xml`, checks sanity invariants, and writes deterministic `ranges.json`.
 - `ruby/`: `bookland` Ruby gem.
 - `python/`: `bookland` Python package (PyPI).
-- `js/`: `bookland` JavaScript/TypeScript package (npm).
+- `js/`: `@lineofflight/bookland` JavaScript/TypeScript package (npm).
 - `rust/`: `bookland` Rust crate (crates.io).
 - `elixir/`: `bookland` Elixir package (Hex).
 - `php/`: `lineofflight/bookland` PHP package (Packagist).
@@ -81,9 +81,9 @@ Multilingual registration groups (such as India `978-81`, Switzerland, Hong Kong
 
 ## Versioning
 
-Each language package versions independently as `MAJOR.MINOR.YYYYMMDD` (with a leading `v` on Go tags, such as `v1.0.20261216` or `ruby/v4.0.20261216`):
+Each language package versions independently as `MAJOR.MINOR.YYYYMMDD` (with a leading `v` on Go tags, such as `v1.1.20261216` or `ruby/v4.0.20261216`):
 
-- `MAJOR`: breaking API changes in that language package (Ruby starts at `4.0.YYYYMMDD` because v3 was previously published on RubyGems; new packages start at `1.0.YYYYMMDD` or `0.1.YYYYMMDD` as released).
+- `MAJOR`: breaking API changes in that language package (Ruby starts at `4.0.YYYYMMDD` because v3 was previously published on RubyGems; Go starts at `1.1.YYYYMMDD` because historical tag `v1.0.2` already exists in this repository; other new packages start at `1.0.YYYYMMDD` or `0.1.YYYYMMDD` as released).
 - `MINOR`: backwards-compatible feature additions in that language package.
 - `YYYYMMDD`: UTC date stamp (8 digits, never zero-padded) reflecting the embedded `ranges.json` snapshot or release day. `YYYYMMDD` is a valid SemVer numeric patch identifier and PEP 440 integer segment across all seven registries.
 
