@@ -6,7 +6,7 @@ Gem::Specification.new do |spec|
   spec.name = "bookland"
   spec.version = Bookland::VERSION
   spec.authors = ["Hakan Ensari"]
-  spec.email = ["hakan.ensari@papercavalier.com"]
+  spec.email = ["hakanensari@gmail.com"]
 
   spec.summary = "Zero-dependency, immutable, offline ISBN-10 and ISBN-13 library"
   spec.description = "Pure ISBN-10 and ISBN-13 cleaning, check digits, validation, parsing, conversion, range-based hyphenation, structural decoding, and language inference."
