@@ -1,52 +1,41 @@
 # Bookland
 
-> [Bookland][bo] is a fictitious country that exists solely for the purposes of non-geographically cataloguing books in the otherwise geographically keyed EAN coding system.
+Bookland is a zero-dependency, immutable, offline ISBN-10 and ISBN-13 library across seven languages: Go, Ruby, Python, JavaScript/TypeScript, Rust, Elixir, and PHP.
 
-## Usage
+Every implementation ships an embedded snapshot of the International ISBN Agency's range table ([`ranges.json`](ranges.json)), runs entirely offline with no runtime dependencies or mutable global state, and passes the shared conformance suite in [`spec/tests.json`](spec/tests.json). An explicit JSON loader lets callers supply a fresher `ranges.json` snapshot without mutating the embedded default.
 
-**Bookland** provides EAN and ISBN classes:
+For live book metadata, edition records, and library catalogue lookups, see [isbn.io](https://isbn.io).
 
-```ruby
-include 'bookland'
+## Capabilities
 
-# functional
-EAN.valid?('0814916013890') # => true
-ISBN.valid?('9780262011532') # => true
+- Clean formatted strings, labels (`ISBN`, `ISBN-10`, `ISBN-13`), spaces, and ASCII or Unicode hyphens.
+- Compute and verify ISBN-10 and ISBN-13 check digits.
+- Parse any ISBN-10 or ISBN-13 to canonical ISBN-13, distinguishing non-ISBN inputs from mistyped check digits (`given`, `corrected`, `isbn13`).
+- Convert between ISBN-10 and `978` ISBN-13.
+- Hyphenate ISBN-10 and ISBN-13 values according to official International ISBN Agency registration group and registrant ranges.
+- Decode an ISBN into its prefix, registration group and Agency name, registrant, publication element, check digit, assignment status, and registration-group language (ISO 639-1).
 
-# oo
-isbn = ISBN.new('9780262011532')
-isbn.valid? # => true
+## Packages
+
+| Language | Path | Package |
+| --- | --- | --- |
+| Go | `.` | `github.com/lineofflight/bookland` |
+| Ruby | `ruby/` | `bookland` |
+| Python | `python/` | `bookland` |
+| JavaScript / TypeScript | `js/` | `bookland` |
+| Rust | `rust/` | `bookland` |
+| Elixir | `elixir/` | `bookland` |
+| PHP | `php/` | `lineofflight/bookland` |
+
+Each package versions independently as `MAJOR.MINOR.YYYYMMDD`, where `YYYYMMDD` reflects the embedded range table or release date.
+
+## Updating Ranges
+
+```bash
+go run ./cmd/update-ranges
+go run ./cmd/update-ranges --if-changed
 ```
 
-**Bookland** also comes with an ASIN class:
+## License
 
-```ruby
-isbn = '9780262011532'
-asin = ASIN.from_isbn(isbn) # => "0262011530"
-ASIN.to_isbn(asin) # => "9780262011532"
-```
-
-Caveat: `ASIN` does not calculate the checksum digit for propietary ASINs. If you happen to break their algo, ping me.
-
-All three classes expose a class-level `calculate_checksum_digit` method:
-
-```ruby
-data_digits = [9, 7, 8, 0, 2, 6, 2, 1, 1, 5, 3]
-ISBN.calculate_checksum_digit(data_digits) # => 2
-```
-
-**Bookland** includes custom EAN, ISBN, and ASIN validators if Active Model is loaded. Use it like so:
-
-```ruby
-class Book
-  include ActiveModel::Model
-
-  attr_accessor :isbn
-
-  validates :isbn, isbn: true
-end
-```
-
-:metal::metal:
-
-[bo]: http://en.wikipedia.org/wiki/Bookland
+MIT. See [LICENSE](LICENSE).
