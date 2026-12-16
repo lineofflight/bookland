@@ -1,0 +1,19 @@
+[package]
+name = "bookland"
+version = "1.0.0"
+edition = "2021"
+rust-version = "1.70"
+authors = ["Hakan Ensari <hakanensari@gmail.com>"]
+description = "Zero-dependency, immutable, offline ISBN-10 and ISBN-13 library"
+documentation = "https://docs.rs/bookland"
+homepage = "https://github.com/lineofflight/bookland"
+repository = "https://github.com/lineofflight/bookland"
+license = "MIT"
+readme = "README.md"
+keywords = ["isbn", "isbn13", "isbn10", "books", "publishing"]
+categories = ["parser-implementations", "text-processing"]
+exclude = ["AGENTS.md"]
+
+[dependencies]
+
+[dev-dependencies]
