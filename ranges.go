@@ -1,0 +1,247 @@
+package bookland
+
+import (
+	_ "embed"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"strings"
+	"sync"
+)
+
+//go:embed ranges.json
+var embeddedRanges string
+
+var defaultRanges = sync.OnceValue(func() *Ranges {
+	r, err := Load([]byte(embeddedRanges))
+	if err != nil {
+		panic("bookland: embedded ranges.json: " + err.Error())
+	}
+	return r
+})
+
+// Default returns the immutable International ISBN Agency range table embedded
+// in the package.
+func Default() *Ranges {
+	return defaultRanges()
+}
+
+// Info holds the structural segments and metadata decoded from a valid ISBN.
+// Optional fields that do not apply (such as ISBN10 for 979 prefixes, unassigned
+// groups or registrants, and multilingual registration groups) are "".
+type Info struct {
+	ISBN13      string
+	ISBN10      string
+	Hyphenated  string
+	Prefix      string
+	Group       string
+	GroupName   string
+	Registrant  string
+	Publication string
+	CheckDigit  string
+	Assigned    bool
+	Language    string
+}
+
+// Ranges is an immutable snapshot of the International ISBN Agency range table.
+type Ranges struct {
+	source   string
+	serial   string
+	date     string
+	prefixes map[string][]rule
+	groups   map[string]group
+}
+
+// Source returns the upstream URL recorded in the range snapshot.
+func (r *Ranges) Source() string { return r.source }
+
+// Serial returns the International ISBN Agency message serial number recorded
+// in the range snapshot.
+func (r *Ranges) Serial() string { return r.serial }
+
+// Date returns the International ISBN Agency message date recorded in the range
+// snapshot.
+func (r *Ranges) Date() string { return r.date }
+
+type group struct {
+	name  string
+	rules []rule
+}
+
+type rule struct {
+	low    int
+	high   int
+	length int
+}
+
+func (r *rule) UnmarshalJSON(b []byte) error {
+	var a []int
+	if err := json.Unmarshal(b, &a); err != nil {
+		return err
+	}
+	if len(a) != 3 {
+		return fmt.Errorf("bookland: range rule must have 3 integers, got %d", len(a))
+	}
+	if a[0] < 0 || a[1] < a[0] || a[1] > 9999999 || a[2] < 1 || a[2] > 7 {
+		return fmt.Errorf("bookland: invalid range rule [%d,%d,%d]", a[0], a[1], a[2])
+	}
+	r.low, r.high, r.length = a[0], a[1], a[2]
+	return nil
+}
+
+type rawRanges struct {
+	Source   string              `json:"source"`
+	Serial   string              `json:"serial"`
+	Date     string              `json:"date"`
+	Prefixes map[string][]rule   `json:"prefixes"`
+	Groups   map[string]rawGroup `json:"groups"`
+}
+
+type rawGroup struct {
+	Name  string `json:"name"`
+	Rules []rule `json:"ranges"`
+}
+
+// Load parses a ranges.json payload into an immutable [Ranges] value without
+// modifying [Default].
+func Load(b []byte) (*Ranges, error) {
+	var raw rawRanges
+	if err := json.Unmarshal(b, &raw); err != nil {
+		return nil, err
+	}
+	if len(raw.Prefixes) == 0 || len(raw.Groups) == 0 {
+		return nil, errors.New("bookland: ranges payload must contain prefixes and groups")
+	}
+	groups := make(map[string]group, len(raw.Groups))
+	for k, g := range raw.Groups {
+		groups[k] = group{name: g.Name, rules: g.Rules}
+	}
+	return &Ranges{
+		source:   raw.Source,
+		serial:   raw.Serial,
+		date:     raw.Date,
+		prefixes: raw.Prefixes,
+		groups:   groups,
+	}, nil
+}
+
+// LoadFile reads a ranges.json file from path and parses it via [Load] without
+// modifying [Default].
+func LoadFile(path string) (*Ranges, error) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	return Load(b)
+}
+
+// Hyphenate cleans s and separates an ISBN-13 or ISBN-10 into its hyphenated
+// segments using [Default]. Unassigned ranges and non-ISBN inputs are returned
+// cleaned and unhyphenated. It does not check the check digit.
+func Hyphenate(s string) string {
+	return Default().Hyphenate(s)
+}
+
+// Hyphenate cleans s and separates an ISBN-13 or ISBN-10 into its hyphenated
+// segments using r. Unassigned ranges and non-ISBN inputs are returned cleaned
+// and unhyphenated. It does not check the check digit.
+func (r *Ranges) Hyphenate(s string) string {
+	c := Clean(s)
+	var prefix12 string
+	switch {
+	case isISBN13Shaped(c):
+		prefix12 = c[:12]
+	case isISBN10Shaped(c):
+		prefix12 = "978" + c[:9]
+	default:
+		return c
+	}
+	prefix, grp, registrant, publication := r.parts(prefix12)
+	if publication == "" {
+		return c
+	}
+	check := c[len(c)-1:]
+	if len(c) == 10 {
+		return grp + "-" + registrant + "-" + publication + "-" + check
+	}
+	return prefix + "-" + grp + "-" + registrant + "-" + publication + "-" + check
+}
+
+// Decode parses and validates s, then decodes its structural segments using
+// [Default]. Invalid shapes and mistyped check digits return (Info{}, false).
+func Decode(s string) (Info, bool) {
+	return Default().Decode(s)
+}
+
+// Decode parses and validates s, then decodes its structural segments using r.
+// Invalid shapes and mistyped check digits return (Info{}, false).
+func (r *Ranges) Decode(s string) (Info, bool) {
+	isbn13, err := Parse(s)
+	if err != nil {
+		return Info{}, false
+	}
+	var isbn10 string
+	if strings.HasPrefix(isbn13, "978") {
+		isbn10 = isbn13[3:12] + string(checkDigit10Unchecked(isbn13[3:12]))
+	}
+	info := Info{
+		ISBN13:     isbn13,
+		ISBN10:     isbn10,
+		Hyphenated: isbn13,
+		Prefix:     isbn13[:3],
+		CheckDigit: isbn13[12:],
+		Language:   Language(isbn13),
+	}
+	prefix, grp, registrant, publication := r.parts(isbn13[:12])
+	if grp == "" {
+		return info, true
+	}
+	info.Group = grp
+	info.GroupName = r.groups[prefix+"-"+grp].name
+	if publication == "" {
+		return info, true
+	}
+	info.Assigned = true
+	info.Registrant = registrant
+	info.Publication = publication
+	info.Hyphenated = prefix + "-" + grp + "-" + registrant + "-" + publication + "-" + info.CheckDigit
+	return info, true
+}
+
+func (r *Ranges) parts(prefix12 string) (prefix, grp, registrant, publication string) {
+	prefix = prefix12[:3]
+	grp = matchPart(r.prefixes[prefix], prefix12[3:12])
+	if grp == "" || len(grp) >= 9 {
+		return prefix, "", "", ""
+	}
+	g, ok := r.groups[prefix+"-"+grp]
+	if !ok {
+		return prefix, "", "", ""
+	}
+	rest := prefix12[3+len(grp) : 12]
+	registrant = matchPart(g.rules, rest)
+	if registrant == "" || len(registrant) >= len(rest) {
+		return prefix, grp, "", ""
+	}
+	return prefix, grp, registrant, rest[len(registrant):]
+}
+
+func matchPart(rules []rule, digits string) string {
+	val := 0
+	for i := range 7 {
+		val *= 10
+		if i < len(digits) {
+			val += int(digits[i] - '0')
+		}
+	}
+	for _, rl := range rules {
+		if val >= rl.low && val <= rl.high {
+			if rl.length > len(digits) {
+				return ""
+			}
+			return digits[:rl.length]
+		}
+	}
+	return ""
+}
