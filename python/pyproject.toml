@@ -10,7 +10,7 @@ readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10"
 authors = [
-  { name = "Hakan Ensari", email = "hakan.ensari@papercavalier.com" },
+  { name = "Hakan Ensari", email = "hakanensari@gmail.com" },
 ]
 keywords = ["bookland", "books", "isbn", "isbn-10", "isbn-13"]
 classifiers = [
@@ -45,7 +45,6 @@ packages = ["src/bookland"]
 
 [tool.hatch.build.targets.sdist]
 include = [
-  "/AGENTS.md",
   "/README.md",
   "/pyproject.toml",
   "/src",
@@ -54,37 +53,8 @@ include = [
 
 [tool.ruff]
 target-version = "py310"
-line-length = 100
-src = ["src", "tests"]
-
-[tool.ruff.lint]
-select = [
-  "A",
-  "B",
-  "C4",
-  "E",
-  "F",
-  "I",
-  "PERF",
-  "PIE",
-  "RET",
-  "RSE",
-  "RUF",
-  "SIM",
-  "TC",
-  "UP",
-  "W",
-]
-
-[tool.ruff.lint.isort]
-force-sort-within-sections = true
-
-[tool.ruff.format]
-quote-style = "double"
-indent-style = "space"
 
 [tool.mypy]
 python_version = "3.10"
 strict = true
-files = ["src", "tests"]
 mypy_path = ["src"]

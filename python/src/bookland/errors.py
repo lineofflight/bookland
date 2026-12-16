@@ -49,7 +49,8 @@ class InvalidCheckDigitError(BooklandError):
         self._corrected = str(corrected)
         self._isbn13 = str(isbn13)
         super().__init__(
-            message or f"invalid check digit for {self._given} (expected {self._corrected})"
+            message
+            or f"invalid check digit for {self._given} (expected {self._corrected})"
         )
 
     @property
@@ -66,7 +67,10 @@ class InvalidCheckDigitError(BooklandError):
 
     def __reduce__(
         self,
-    ) -> tuple[Callable[[str, str, str, str], InvalidCheckDigitError], tuple[str, str, str, str]]:
+    ) -> tuple[
+        Callable[[str, str, str, str], InvalidCheckDigitError],
+        tuple[str, str, str, str],
+    ]:
         return (
             _restore_invalid_check_digit_error,
             (str(self), self._given, self._corrected, self._isbn13),

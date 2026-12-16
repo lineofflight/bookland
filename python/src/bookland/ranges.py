@@ -1,10 +1,10 @@
 from __future__ import annotations
 
+import json
+import threading
 from dataclasses import dataclass
 from importlib import resources
-import json
 from pathlib import Path
-import threading
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, NoReturn
 
@@ -17,10 +17,19 @@ from .isbn import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
     import os
+    from collections.abc import Mapping
 
-_POWERS_OF_10: tuple[int, ...] = (1, 10, 100, 1_000, 10_000, 100_000, 1_000_000, 10_000_000)
+_POWERS_OF_10: tuple[int, ...] = (
+    1,
+    10,
+    100,
+    1_000,
+    10_000,
+    100_000,
+    1_000_000,
+    10_000_000,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -40,30 +49,26 @@ _default_ranges: Ranges | None = None
 _default_lock = threading.Lock()
 
 
-def _is_strict_int(value: object) -> bool:
-    return isinstance(value, int) and not isinstance(value, bool)
-
-
 def _parse_string_field(data: dict[str, Any], field: str) -> str:
     val = data.get(field)
     if val is None:
         return ""
-    if not isinstance(val, str):
+    if type(val) is not str:
         msg = f"{field} must be a string"
         raise ValueError(msg)
     return val
 
 
 def _parse_rules(raw_rules: object, context: str) -> tuple[_Rule, ...]:
-    if not isinstance(raw_rules, list):
+    if type(raw_rules) is not list:
         msg = f"ranges for {context} must be a list"
         raise ValueError(msg)
     parsed: list[_Rule] = []
     for triple in raw_rules:
         if (
-            not isinstance(triple, list)
+            type(triple) is not list
             or len(triple) != 3
-            or not all(_is_strict_int(item) for item in triple)
+            or not all(type(item) is int for item in triple)
         ):
             msg = f"invalid rule {triple!r} in {context}"
             raise ValueError(msg)
@@ -162,16 +167,16 @@ class Ranges:
             raise TypeError(msg)
 
         data = json.loads(text)
-        if not isinstance(data, dict):
+        if type(data) is not dict:
             msg = "ranges JSON root must be an object"
             raise ValueError(msg)
 
         raw_prefixes = data.get("prefixes")
         raw_groups = data.get("groups")
         if (
-            not isinstance(raw_prefixes, dict)
+            type(raw_prefixes) is not dict
             or not raw_prefixes
-            or not isinstance(raw_groups, dict)
+            or type(raw_groups) is not dict
             or not raw_groups
         ):
             msg = "ranges JSON must contain non-empty prefixes and groups objects"
@@ -183,21 +188,21 @@ class Ranges:
 
         prefixes: dict[str, tuple[_Rule, ...]] = {}
         for key, rules in raw_prefixes.items():
-            if not isinstance(key, str) or not key:
+            if type(key) is not str or not key:
                 msg = "prefix key must be a non-empty string"
                 raise ValueError(msg)
             prefixes[key] = _parse_rules(rules, key)
 
         groups: dict[str, _Group] = {}
         for key, entry in raw_groups.items():
-            if not isinstance(key, str) or not key:
+            if type(key) is not str or not key:
                 msg = "group key must be a non-empty string"
                 raise ValueError(msg)
-            if not isinstance(entry, dict):
+            if type(entry) is not dict:
                 msg = f"group {key} must be an object"
                 raise ValueError(msg)
             name = entry.get("name")
-            if not isinstance(name, str):
+            if type(name) is not str:
                 msg = f"group {key} name must be a string"
                 raise ValueError(msg)
             raw_rules = entry.get("ranges")
@@ -239,7 +244,9 @@ class Ranges:
         else:
             return cleaned
 
-        prefix, group, _group_name, registrant, publication = self._split_parts(prefix12)
+        prefix, group, _group_name, registrant, publication = self._split_parts(
+            prefix12
+        )
         if publication is None:
             return cleaned
         if len(cleaned) == 10:
@@ -254,7 +261,9 @@ class Ranges:
         return self._decode_canonical(isbn13)
 
     def _decode_canonical(self, isbn13: str) -> ISBN:
-        prefix, group, group_name, registrant, publication = self._split_parts(isbn13[:12])
+        prefix, group, group_name, registrant, publication = self._split_parts(
+            isbn13[:12]
+        )
         return ISBN(
             isbn13=isbn13,
             prefix=prefix,

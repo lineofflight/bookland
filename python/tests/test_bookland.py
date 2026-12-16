@@ -1,17 +1,17 @@
 from __future__ import annotations
 
-from dataclasses import FrozenInstanceError, fields, is_dataclass, replace
-from importlib import resources
 import json
 import os
-from pathlib import Path
 import pickle
 import subprocess
 import sys
 import tempfile
 import threading
-from typing import Any, cast
 import unittest
+from dataclasses import FrozenInstanceError, fields, is_dataclass, replace
+from importlib import resources
+from pathlib import Path
+from typing import Any, cast
 
 import bookland
 from bookland import (
@@ -68,7 +68,10 @@ class BooklandPackageTests(unittest.TestCase):
         root_bytes = ROOT_RANGES_PATH.read_bytes()
         embedded_bytes = EMBEDDED_RANGES_PATH.read_bytes()
         resource_bytes = (
-            resources.files("bookland").joinpath("data").joinpath("ranges.json").read_bytes()
+            resources.files("bookland")
+            .joinpath("data")
+            .joinpath("ranges.json")
+            .read_bytes()
         )
         self.assertGreater(len(embedded_bytes), 0)
         self.assertEqual(
@@ -222,7 +225,9 @@ class BooklandPackageTests(unittest.TestCase):
         self.assertEqual("https://example.test/ranges.xml", custom_str.source)
 
         self.assertEqual("978-0-1414-3951-8", custom_str.hyphenate("9780141439518"))
-        self.assertEqual("0-1414-3951-3", bookland.hyphenate("0141439513", ranges=custom_str))
+        self.assertEqual(
+            "0-1414-3951-3", bookland.hyphenate("0141439513", ranges=custom_str)
+        )
 
         parsed_custom = bookland.parse("9786990000008", ranges=custom_str)
         self.assertTrue(parsed_custom.assigned)
@@ -233,7 +238,9 @@ class BooklandPackageTests(unittest.TestCase):
         self.assertEqual("978-699-00-0000-8", parsed_custom.hyphenated)
         self.assertEqual("699-00-0000-7", parsed_custom.to_10(hyphenated=True))
         self.assertEqual(parsed_custom, custom_str.decode("9786990000008"))
-        self.assertEqual(parsed_custom, bookland.decode("9786990000008", ranges=custom_str))
+        self.assertEqual(
+            parsed_custom, bookland.decode("9786990000008", ranges=custom_str)
+        )
 
         with tempfile.TemporaryDirectory() as tmpdir:
             path = Path(tmpdir) / "custom_ranges.json"
@@ -309,19 +316,25 @@ class BooklandPackageTests(unittest.TestCase):
 
     def test_thread_safe_concurrent_operations(self) -> None:
         custom = Ranges.from_json(CUSTOM_RANGES_JSON)
-        errors: list[BaseException] = []
+        errors: list[Exception] = []
 
         def worker() -> None:
             try:
                 for _ in range(25):
-                    self.assertEqual("978-0-14-143951-8", bookland.hyphenate("9780141439518"))
-                    self.assertEqual("978-0-1414-3951-8", custom.hyphenate("9780141439518"))
-                    self.assertEqual("080442957X", bookland.parse("0-8044-2957-x").to_10())
+                    self.assertEqual(
+                        "978-0-14-143951-8", bookland.hyphenate("9780141439518")
+                    )
+                    self.assertEqual(
+                        "978-0-1414-3951-8", custom.hyphenate("9780141439518")
+                    )
+                    self.assertEqual(
+                        "080442957X", bookland.parse("0-8044-2957-x").to_10()
+                    )
                     self.assertEqual(
                         "1414",
                         bookland.parse("9780141439518", ranges=custom).registrant,
                     )
-            except BaseException as exc:  # pragma: no cover
+            except (AssertionError, BooklandError) as exc:  # pragma: no cover
                 errors.append(exc)
 
         threads = [threading.Thread(target=worker) for _ in range(8)]

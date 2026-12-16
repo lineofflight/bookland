@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 import unittest
+from pathlib import Path
 
 import bookland
 from bookland import ISBN, InvalidCheckDigitError, InvalidISBNError, Ranges
@@ -31,7 +31,9 @@ class ConformanceTests(unittest.TestCase):
         self.assertEqual(sorted(EXPECTED_SECTIONS), sorted(SUITE.keys()))
         for section in EXPECTED_SECTIONS:
             with self.subTest(section=section):
-                self.assertTrue(SUITE[section], f"expected non-empty cases for {section}")
+                self.assertTrue(
+                    SUITE[section], f"expected non-empty cases for {section}"
+                )
 
     def test_clean(self) -> None:
         for tc in SUITE["clean"]:
@@ -147,7 +149,9 @@ class ConformanceTests(unittest.TestCase):
                     self.assertEqual(expected["isbn13"], str(decoded))
                     self.assertEqual(expected["isbn10"], decoded.to_10())
                     self.assertEqual(expected["hyphenated"], decoded.hyphenated)
-                    self.assertEqual(expected["hyphenated"], decoded.format(hyphenated=True))
+                    self.assertEqual(
+                        expected["hyphenated"], decoded.format(hyphenated=True)
+                    )
                     self.assertEqual(expected["prefix"], decoded.prefix)
                     self.assertEqual(expected["group"], decoded.group)
                     self.assertEqual(expected["group_name"], decoded.group_name)

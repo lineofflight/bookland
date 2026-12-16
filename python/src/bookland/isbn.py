@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
 import re
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from .errors import InvalidCheckDigitError, InvalidISBNError
@@ -143,7 +143,10 @@ def valid_10(s: str) -> bool:
     if not isinstance(s, str):
         return False
     cleaned = clean(s)
-    return _is_isbn10_shaped(cleaned) and _check_digit_10_unchecked(cleaned[:9]) == cleaned[9]
+    return (
+        _is_isbn10_shaped(cleaned)
+        and _check_digit_10_unchecked(cleaned[:9]) == cleaned[9]
+    )
 
 
 def valid_13(s: str) -> bool:
@@ -151,7 +154,10 @@ def valid_13(s: str) -> bool:
     if not isinstance(s, str):
         return False
     cleaned = clean(s)
-    return _is_isbn13_shaped(cleaned) and _check_digit_13_unchecked(cleaned[:12]) == cleaned[12]
+    return (
+        _is_isbn13_shaped(cleaned)
+        and _check_digit_13_unchecked(cleaned[:12]) == cleaned[12]
+    )
 
 
 def valid(s: str) -> bool:
@@ -165,7 +171,9 @@ def to_13(s: str) -> str | None:
         return None
     cleaned = clean(s)
     if _is_isbn13_shaped(cleaned):
-        return cleaned if _check_digit_13_unchecked(cleaned[:12]) == cleaned[12] else None
+        return (
+            cleaned if _check_digit_13_unchecked(cleaned[:12]) == cleaned[12] else None
+        )
     if _is_isbn10_shaped(cleaned):
         first9 = cleaned[:9]
         if _check_digit_10_unchecked(first9) != cleaned[9]:
@@ -263,7 +271,11 @@ class ISBN:
     @property
     def assigned(self) -> bool:
         """Report whether both registration group and registrant ranges matched."""
-        return self.group is not None and self.registrant is not None and bool(self.publication)
+        return (
+            self.group is not None
+            and self.registrant is not None
+            and bool(self.publication)
+        )
 
     @property
     def language(self) -> str | None:
