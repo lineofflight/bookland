@@ -32,6 +32,9 @@ node_modules/
 # Rust
 target/
 
+# Java
+java/target/
+
 # Elixir
 _build/
 deps/
