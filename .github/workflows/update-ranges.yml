@@ -28,6 +28,7 @@ jobs:
       rust_tag: ${{ steps.update.outputs.rust_tag }}
       elixir_tag: ${{ steps.update.outputs.elixir_tag }}
       java_tag: ${{ steps.update.outputs.java_tag }}
+      dotnet_tag: ${{ steps.update.outputs.dotnet_tag }}
       php_tag: ${{ steps.update.outputs.php_tag }}
     steps:
       - uses: actions/checkout@v5
@@ -85,6 +86,7 @@ jobs:
             ${{ needs.update.outputs.rust_tag }}
             ${{ needs.update.outputs.elixir_tag }}
             ${{ needs.update.outputs.java_tag }}
+            ${{ needs.update.outputs.dotnet_tag }}
             ${{ needs.update.outputs.php_tag }}
         run: |
           git config user.name "github-actions[bot]"
@@ -115,3 +117,5 @@ jobs:
       elixir_tag: ${{ needs.update.outputs.elixir_tag }}
       java: true
       java_tag: ${{ needs.update.outputs.java_tag }}
+      dotnet: true
+      dotnet_tag: ${{ needs.update.outputs.dotnet_tag }}

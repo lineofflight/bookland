@@ -10,6 +10,7 @@ on:
       - "rust/v*"
       - "elixir/v*"
       - "java/v*"
+      - "dotnet/v*"
       - "v*"
   workflow_call:
     inputs:
@@ -53,6 +54,12 @@ on:
         type: boolean
         default: false
       java_tag:
+        type: string
+        default: ""
+      dotnet:
+        type: boolean
+        default: false
+      dotnet_tag:
         type: string
         default: ""
 
@@ -238,6 +245,34 @@ jobs:
           MAVEN_USERNAME: ${{ secrets.MAVEN_USERNAME }}
           MAVEN_PASSWORD: ${{ secrets.MAVEN_PASSWORD }}
           MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+
+  dotnet:
+    if: inputs.dotnet || startsWith(github.ref, 'refs/tags/dotnet/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      TAG: ${{ inputs.dotnet_tag || github.ref_name }}
+    defaults:
+      run:
+        working-directory: dotnet
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: refs/tags/${{ env.TAG }}
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Verify tag
+        run: test "${TAG#dotnet/v}" = "$(sed -n 's/.*<Version>\([^<]*\)<\/Version>.*/\1/p' src/Bookland/Bookland.csproj)"
+      - run: dotnet test -c Release
+      - run: dotnet pack src/Bookland/Bookland.csproj -c Release -o nupkg
+      - uses: NuGet/login@v1
+        id: login
+        with:
+          user: ${{ vars.NUGET_USER || 'hakanensari' }}
+      - run: dotnet nuget push nupkg/*.nupkg --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
 
   # Packagist publishes root v* tags through its GitHub hook; this only verifies them.
   php:

@@ -66,7 +66,7 @@ func TestRunSyncAndCheckSync(t *testing.T) {
 		t.Fatalf("stdout = %q; want %q", stdout.String(), "in sync\n")
 	}
 
-	drifted := []string{"rust/ranges.json", "java/src/main/resources/io/github/lineofflight/bookland/ranges.json", jsTarget}
+	drifted := []string{"rust/ranges.json", "java/src/main/resources/io/github/lineofflight/bookland/ranges.json", "dotnet/src/Bookland/ranges.json", jsTarget}
 	for _, p := range drifted {
 		if err := os.WriteFile(filepath.Join(root, p), []byte("stale"), 0o644); err != nil {
 			t.Fatal(err)
