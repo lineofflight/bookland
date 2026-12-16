@@ -1,7 +1,7 @@
 {
   "name": "@lineofflight/bookland",
   "version": "1.0.0",
-  "description": "Zero-dependency, immutable, offline ISBN-10 and ISBN-13 library",
+  "description": "Immutable, offline ISBN-10 and ISBN-13 library",
   "license": "MIT",
   "author": "Hakan Ensari <hakanensari@gmail.com>",
   "homepage": "https://github.com/lineofflight/bookland",
@@ -44,10 +44,10 @@
   },
   "scripts": {
     "build": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json",
-    "check": "biome check . && tsc --noEmit",
+    "check": "biome check . && npm run typecheck",
     "lint": "biome check .",
     "format": "biome format --write .",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "npm run build && tsc --noEmit",
     "sync-ranges": "node ./scripts/sync-ranges.mjs",
     "test": "npm run build && node --test",
     "prepack": "npm run build"

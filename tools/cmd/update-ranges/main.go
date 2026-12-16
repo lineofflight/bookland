@@ -1,5 +1,7 @@
 // Command update-ranges fetches or reads the International ISBN Agency's
 // RangeMessage.xml, validates it, and writes deterministic root ranges.json.
+// With --sync it also copies ranges.json into every language package, and
+// --check-sync verifies those copies offline.
 package main
 
 import (
@@ -31,11 +33,20 @@ func run(ctx context.Context, args []string, stdout io.Writer) error {
 	from := fs.String("from", "", "read RangeMessage.xml from local path instead of fetching")
 	out := fs.String("out", "../ranges.json", "path to write ranges.json")
 	ifChanged := fs.Bool("if-changed", false, "compare semantic ranges and skip writing when unchanged")
+	sync := fs.Bool("sync", false, "sync ranges.json into every language package next to --out")
+	check := fs.Bool("check-sync", false, "verify language packages match ranges.json next to --out without fetching")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 	if fs.NArg() > 0 {
 		return fmt.Errorf("unexpected arguments: %v", fs.Args())
+	}
+	root := filepath.Dir(*out)
+	if *check {
+		if *sync || *from != "" || *ifChanged {
+			return errors.New("--check-sync cannot be combined with --sync, --from, or --if-changed")
+		}
+		return checkSync(root, stdout)
 	}
 
 	var (
@@ -59,22 +70,31 @@ func run(ctx context.Context, args []string, stdout io.Writer) error {
 		return fmt.Errorf("sanity check failed: %w", err)
 	}
 
+	changed := true
 	if *ifChanged {
 		prev, err := rangemessage.LoadFile(*out)
 		if err != nil && !errors.Is(err, os.ErrNotExist) {
 			return fmt.Errorf("reading existing %s: %w", *out, err)
 		}
-		if err == nil && prev.Equal(next) {
-			_, err := fmt.Fprintln(stdout, "unchanged")
+		changed = err != nil || !prev.Equal(next)
+	}
+
+	if changed {
+		if err := writeAtomic(*out, next.JSON()); err != nil {
 			return err
 		}
 	}
-
-	if err := writeAtomic(*out, next.JSON()); err != nil {
-		return err
+	if *sync {
+		if err := syncRanges(root); err != nil {
+			return err
+		}
 	}
 	if *ifChanged {
-		_, err := fmt.Fprintln(stdout, "changed")
+		status := "unchanged"
+		if changed {
+			status = "changed"
+		}
+		_, err := fmt.Fprintln(stdout, status)
 		return err
 	}
 	return nil
@@ -82,7 +102,7 @@ func run(ctx context.Context, args []string, stdout io.Writer) error {
 
 func writeAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".ranges.json.*")
+	tmp, err := os.CreateTemp(dir, "."+filepath.Base(path)+".*")
 	if err != nil {
 		return err
 	}

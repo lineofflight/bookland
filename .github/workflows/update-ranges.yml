@@ -1,0 +1,112 @@
+name: Update ranges
+
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Verify without committing, tagging, or publishing
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-ranges
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.update.outputs.changed }}
+      go_tag: ${{ steps.update.outputs.go_tag }}
+      ruby_tag: ${{ steps.update.outputs.ruby_tag }}
+      python_tag: ${{ steps.update.outputs.python_tag }}
+      js_tag: ${{ steps.update.outputs.js_tag }}
+      rust_tag: ${{ steps.update.outputs.rust_tag }}
+      elixir_tag: ${{ steps.update.outputs.elixir_tag }}
+      php_tag: ${{ steps.update.outputs.php_tag }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.27"
+          cache: false
+      - id: update
+        working-directory: tools
+        run: |
+          go run ./cmd/update-ranges --if-changed --sync
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          go run ./cmd/bump-versions | tee -a "$GITHUB_OUTPUT"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          {
+            echo "files<<EOF"
+            { echo ranges.json; git diff --name-only; } | sort -u
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+      - if: steps.update.outputs.changed == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ranges-update
+          path: ${{ steps.update.outputs.files }}
+
+  verify:
+    needs: update
+    if: needs.update.outputs.changed == 'true'
+    uses: ./.github/workflows/ci.yml
+    with:
+      artifact: ranges-update
+
+  release:
+    needs: [update, verify]
+    if: needs.update.outputs.changed == 'true' && !inputs.dry_run && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          name: ranges-update
+      - env:
+          TAGS: >-
+            ${{ needs.update.outputs.go_tag }}
+            ${{ needs.update.outputs.ruby_tag }}
+            ${{ needs.update.outputs.python_tag }}
+            ${{ needs.update.outputs.js_tag }}
+            ${{ needs.update.outputs.rust_tag }}
+            ${{ needs.update.outputs.elixir_tag }}
+            ${{ needs.update.outputs.php_tag }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Update ISBN ranges"
+          for tag in $TAGS; do git tag "$tag"; done
+          git push --atomic origin HEAD:main $TAGS
+
+  publish:
+    needs: [update, release]
+    uses: ./.github/workflows/publish.yml
+    permissions:
+      contents: read
+      id-token: write
+    with:
+      go: true
+      go_tag: ${{ needs.update.outputs.go_tag }}
+      ruby: true
+      ruby_tag: ${{ needs.update.outputs.ruby_tag }}
+      python: true
+      python_tag: ${{ needs.update.outputs.python_tag }}
+      js: true
+      js_tag: ${{ needs.update.outputs.js_tag }}
+      rust: true
+      rust_tag: ${{ needs.update.outputs.rust_tag }}
+      elixir: true
+      elixir_tag: ${{ needs.update.outputs.elixir_tag }}
