@@ -9,6 +9,7 @@ on:
       - "js/v*"
       - "rust/v*"
       - "elixir/v*"
+      - "java/v*"
       - "v*"
   workflow_call:
     inputs:
@@ -46,6 +47,12 @@ on:
         type: boolean
         default: false
       elixir_tag:
+        type: string
+        default: ""
+      java:
+        type: boolean
+        default: false
+      java_tag:
         type: string
         default: ""
 
@@ -200,6 +207,37 @@ jobs:
         run: test "${TAG#elixir/v}" = "$(sed -n 's/^  @version "\(.*\)"$/\1/p' mix.exs)"
       - run: mix test
       - run: mix hex.publish package --yes
+
+  java:
+    if: inputs.java || startsWith(github.ref, 'refs/tags/java/v')
+    runs-on: ubuntu-latest
+    environment: release
+    env:
+      TAG: ${{ inputs.java_tag || github.ref_name }}
+    defaults:
+      run:
+        working-directory: java
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: refs/tags/${{ env.TAG }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          server-id: central
+          server-username: MAVEN_USERNAME
+          server-password: MAVEN_PASSWORD
+          gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
+          gpg-passphrase: MAVEN_GPG_PASSPHRASE
+      - name: Verify tag
+        run: test "${TAG#java/v}" = "$(mvn -B -q help:evaluate -Dexpression=project.version -DforceStdout)"
+      - run: mvn -B verify
+      - run: mvn -B deploy -Prelease -DskipTests
+        env:
+          MAVEN_USERNAME: ${{ secrets.MAVEN_USERNAME }}
+          MAVEN_PASSWORD: ${{ secrets.MAVEN_PASSWORD }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
 
   # Packagist publishes root v* tags through its GitHub hook; this only verifies them.
   php:

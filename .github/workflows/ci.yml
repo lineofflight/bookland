@@ -151,6 +151,25 @@ jobs:
       - run: mix test
       - run: mix hex.build
 
+  java:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: java
+    steps:
+      - uses: actions/checkout@v5
+      - if: inputs.artifact
+        uses: actions/download-artifact@v5
+        with:
+          name: ${{ inputs.artifact }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: java/pom.xml
+      - run: mvn -B verify
+
   php:
     runs-on: ubuntu-latest
     strategy:
