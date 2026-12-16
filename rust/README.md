@@ -79,10 +79,6 @@ let hyphenated = ranges.hyphenate("9780141439518");
 let decoded = ranges.decode("9780141439518");
 ```
 
-## Versioning
-
-`bookland` follows plain SemVer (`MAJOR.MINOR.PATCH`). Refreshes to the embedded International ISBN Agency `ranges.json` snapshot ship as patch version bumps.
-
 ## License
 
 MIT.

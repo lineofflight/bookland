@@ -73,10 +73,6 @@ ranges.decode("9780141439518") # => Bookland::ISBN or nil
 Bookland.parse("9780141439518", ranges: ranges)
 ```
 
-## Versioning
-
-`bookland` follows plain SemVer (`MAJOR.MINOR.PATCH`). Refreshes to the embedded International ISBN Agency `ranges.json` snapshot ship as patch version bumps.
-
 ## License
 
 MIT.
