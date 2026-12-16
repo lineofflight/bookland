@@ -1,0 +1,265 @@
+using System;
+using System.Collections.Frozen;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using System.Text.Json;
+
+namespace Bookland;
+
+/// <summary>
+/// An immutable International ISBN Agency range table used for hyphenation and decoding.
+/// </summary>
+public sealed class Ranges
+{
+    private static readonly Lazy<Ranges> DefaultRanges = new(LoadDefault);
+
+    private static readonly int[] PowersOf10 = [1, 10, 100, 1_000, 10_000, 100_000, 1_000_000, 10_000_000];
+
+    private readonly FrozenDictionary<string, Rule[]> _prefixes;
+    private readonly FrozenDictionary<string, Group> _groups;
+
+    private Ranges(string source, string serial, string date, FrozenDictionary<string, Rule[]> prefixes, FrozenDictionary<string, Group> groups)
+    {
+        Source = source;
+        Serial = serial;
+        Date = date;
+        _prefixes = prefixes;
+        _groups = groups;
+    }
+
+    /// <summary>The range table embedded in this package, loaded lazily and shared across threads.</summary>
+    public static Ranges Default => DefaultRanges.Value;
+
+    /// <summary>The URL the snapshot was fetched from, or an empty string.</summary>
+    public string Source { get; }
+
+    /// <summary>The Agency's message serial number, or an empty string.</summary>
+    public string Serial { get; }
+
+    /// <summary>The Agency's message date, or an empty string.</summary>
+    public string Date { get; }
+
+    /// <summary>Parses a <c>ranges.json</c> payload into a new range table. Never mutates <see cref="Default"/>.</summary>
+    /// <param name="json">The JSON payload.</param>
+    /// <returns>The range table.</returns>
+    /// <exception cref="ArgumentException">The payload is not valid <c>ranges.json</c>.</exception>
+    public static Ranges FromJson(string json)
+    {
+        ArgumentNullException.ThrowIfNull(json);
+
+        JsonDocument document;
+        try
+        {
+            document = JsonDocument.Parse(json);
+        }
+        catch (JsonException e)
+        {
+            throw new ArgumentException($"Invalid ranges JSON: {e.Message}", nameof(json), e);
+        }
+
+        using (document)
+        {
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                throw new ArgumentException("Ranges JSON root must be an object", nameof(json));
+            }
+
+            if (!root.TryGetProperty("prefixes", out var rawPrefixes) || !IsNonEmptyObject(rawPrefixes) ||
+                !root.TryGetProperty("groups", out var rawGroups) || !IsNonEmptyObject(rawGroups))
+            {
+                throw new ArgumentException("Ranges JSON must contain non-empty prefixes and groups objects", nameof(json));
+            }
+
+            var prefixes = new Dictionary<string, Rule[]>(StringComparer.Ordinal);
+            foreach (var property in rawPrefixes.EnumerateObject())
+            {
+                RequireKey(property.Name, "prefix");
+                prefixes[property.Name] = ParseRules(property.Value, property.Name);
+            }
+
+            var groups = new Dictionary<string, Group>(StringComparer.Ordinal);
+            foreach (var property in rawGroups.EnumerateObject())
+            {
+                RequireKey(property.Name, "group");
+                var entry = property.Value;
+                if (entry.ValueKind != JsonValueKind.Object)
+                {
+                    throw new ArgumentException($"Group {property.Name} must be an object", nameof(json));
+                }
+
+                if (!entry.TryGetProperty("name", out var name) || name.ValueKind != JsonValueKind.String)
+                {
+                    throw new ArgumentException($"Group {property.Name} name must be a string", nameof(json));
+                }
+
+                var rules = entry.TryGetProperty("ranges", out var rawRules) && rawRules.ValueKind != JsonValueKind.Null
+                    ? ParseRules(rawRules, property.Name)
+                    : [];
+                groups[property.Name] = new Group(name.GetString()!, rules);
+            }
+
+            return new Ranges(
+                StringField(root, "source"),
+                StringField(root, "serial"),
+                StringField(root, "date"),
+                prefixes.ToFrozenDictionary(StringComparer.Ordinal),
+                groups.ToFrozenDictionary(StringComparer.Ordinal));
+        }
+    }
+
+    /// <summary>Reads a UTF-8 <c>ranges.json</c> file into a new range table. Never mutates <see cref="Default"/>.</summary>
+    /// <param name="path">The file path.</param>
+    /// <returns>The range table.</returns>
+    /// <exception cref="ArgumentException">The file is not valid <c>ranges.json</c>.</exception>
+    public static Ranges FromFile(string path) => FromJson(File.ReadAllText(path, Encoding.UTF8));
+
+    /// <summary>
+    /// Hyphenates an ISBN-10- or ISBN-13-shaped input using this table, without checking its check digit.
+    /// </summary>
+    /// <param name="input">The input to hyphenate.</param>
+    /// <returns>The hyphenated ISBN, or the cleaned input when unassigned or not ISBN-shaped.</returns>
+    public string Hyphenate(string input)
+    {
+        var cleaned = Isbn.Clean(input);
+        var as13 = Isbn.ShapedAs13(cleaned);
+        if (as13 is null)
+        {
+            return cleaned;
+        }
+
+        var (group, _, registrant, publication) = SplitParts(as13);
+        if (publication is null)
+        {
+            return cleaned;
+        }
+
+        return cleaned.Length == 10
+            ? $"{group}-{registrant}-{publication}-{cleaned[9]}"
+            : $"{as13.Substring(0, 3)}-{group}-{registrant}-{publication}-{cleaned[12]}";
+    }
+
+    /// <summary>Parses and decodes a valid ISBN-10 or ISBN-13 using this table.</summary>
+    /// <param name="input">The input to decode.</param>
+    /// <returns>The decoded ISBN, or <c>null</c> for invalid input or bad check digits.</returns>
+    public Isbn? Decode(string? input)
+    {
+        var isbn13 = Isbn.Canonical13(input);
+        return isbn13 is null ? null : DecodeCanonical(isbn13);
+    }
+
+    internal Isbn DecodeCanonical(string isbn13)
+    {
+        var (group, groupName, registrant, publication) = SplitParts(isbn13);
+        return new Isbn(isbn13, group, groupName, registrant, publication);
+    }
+
+    private static Ranges LoadDefault()
+    {
+        using var stream = typeof(Ranges).Assembly.GetManifestResourceStream("Bookland.ranges.json")
+            ?? throw new InvalidOperationException("Embedded ranges.json not found");
+        using var reader = new StreamReader(stream, Encoding.UTF8);
+        return FromJson(reader.ReadToEnd());
+    }
+
+    private static bool IsNonEmptyObject(JsonElement element) =>
+        element.ValueKind == JsonValueKind.Object && element.EnumerateObject().MoveNext();
+
+    private static void RequireKey(string key, string kind)
+    {
+        if (key.Length == 0)
+        {
+            throw new ArgumentException($"Ranges JSON {kind} key must be non-empty", "json");
+        }
+    }
+
+    private static string StringField(JsonElement root, string field)
+    {
+        if (!root.TryGetProperty(field, out var value) || value.ValueKind == JsonValueKind.Null)
+        {
+            return string.Empty;
+        }
+
+        if (value.ValueKind != JsonValueKind.String)
+        {
+            throw new ArgumentException($"Ranges JSON {field} must be a string", "json");
+        }
+
+        return value.GetString()!;
+    }
+
+    private static Rule[] ParseRules(JsonElement rawRules, string context)
+    {
+        if (rawRules.ValueKind != JsonValueKind.Array)
+        {
+            throw new ArgumentException($"Ranges for {context} must be an array", "json");
+        }
+
+        var rules = new List<Rule>(rawRules.GetArrayLength());
+        foreach (var triple in rawRules.EnumerateArray())
+        {
+            if (triple.ValueKind != JsonValueKind.Array || triple.GetArrayLength() != 3 ||
+                !triple[0].TryGetInt32(out var low) || !triple[1].TryGetInt32(out var high) ||
+                !triple[2].TryGetInt32(out var length))
+            {
+                throw new ArgumentException($"Invalid rule {triple.GetRawText()} in {context}", "json");
+            }
+
+            if (low < 0 || high < low || high > 9_999_999 || length < 1 || length > 7)
+            {
+                throw new ArgumentException($"Out-of-bounds rule {triple.GetRawText()} in {context}", "json");
+            }
+
+            rules.Add(new Rule(low, high, length));
+        }
+
+        return rules.ToArray();
+    }
+
+    private static string? MatchPart(Rule[]? rules, string digits)
+    {
+        if (rules is null || rules.Length == 0 || digits.Length == 0)
+        {
+            return null;
+        }
+
+        var seven = digits.Length > 7 ? digits.Substring(0, 7) : digits;
+        var value = int.Parse(seven, System.Globalization.CultureInfo.InvariantCulture) * PowersOf10[7 - seven.Length];
+
+        foreach (var rule in rules)
+        {
+            if (value < rule.Low || value > rule.High)
+            {
+                continue;
+            }
+
+            return rule.Length > digits.Length ? null : digits.Substring(0, rule.Length);
+        }
+
+        return null;
+    }
+
+    private (string? Group, string? GroupName, string? Registrant, string? Publication) SplitParts(string isbn13)
+    {
+        var prefix = isbn13.Substring(0, 3);
+        var group = MatchPart(_prefixes.GetValueOrDefault(prefix), isbn13.Substring(3, 9));
+        if (group is null || !_groups.TryGetValue($"{prefix}-{group}", out var entry))
+        {
+            return (null, null, null, null);
+        }
+
+        var rest = isbn13.Substring(3 + group.Length, 9 - group.Length);
+        var registrant = MatchPart(entry.Rules, rest);
+        if (registrant is null || registrant.Length >= rest.Length)
+        {
+            return (group, entry.Name, null, null);
+        }
+
+        return (group, entry.Name, registrant, rest.Substring(registrant.Length));
+    }
+
+    private readonly record struct Rule(int Low, int High, int Length);
+
+    private sealed record Group(string Name, Rule[] Rules);
+}
