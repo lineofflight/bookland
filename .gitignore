@@ -7,7 +7,7 @@
 *.test
 *.out
 coverage.txt
-/update-ranges
+/tools/update-ranges
 
 # Ruby
 .bundle/

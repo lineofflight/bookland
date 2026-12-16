@@ -13,7 +13,7 @@ import (
 	"path/filepath"
 	"syscall"
 
-	"github.com/lineofflight/bookland/internal/rangemessage"
+	"github.com/lineofflight/bookland/tools/internal/rangemessage"
 )
 
 func main() {
@@ -29,7 +29,7 @@ func main() {
 func run(ctx context.Context, args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("update-ranges", flag.ContinueOnError)
 	from := fs.String("from", "", "read RangeMessage.xml from local path instead of fetching")
-	out := fs.String("out", "ranges.json", "path to write ranges.json")
+	out := fs.String("out", "../ranges.json", "path to write ranges.json")
 	ifChanged := fs.Bool("if-changed", false, "compare semantic ranges and skip writing when unchanged")
 	if err := fs.Parse(args); err != nil {
 		return err

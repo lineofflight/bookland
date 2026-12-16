@@ -4,7 +4,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/lineofflight/bookland"
+	"github.com/lineofflight/bookland/go"
 )
 
 func ExampleParse() {

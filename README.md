@@ -19,21 +19,21 @@ For live book metadata, edition records, and library catalogue lookups, see [isb
 
 | Language | Path | Package |
 | --- | --- | --- |
-| Go | `.` | `github.com/lineofflight/bookland` |
+| Go | `go/` | `github.com/lineofflight/bookland/go` |
 | Ruby | `ruby/` | `bookland` |
 | Python | `python/` | `bookland` |
 | JavaScript / TypeScript | `js/` | `@lineofflight/bookland` |
 | Rust | `rust/` | `bookland` |
 | Elixir | `elixir/` | `bookland` |
-| PHP | `php/` | `lineofflight/bookland` |
+| PHP | `php/` (root `composer.json`) | `lineofflight/bookland` |
 
 Each package versions independently using SemVer (`MAJOR.MINOR.PATCH`), bumping `PATCH` on range table updates.
 
 ## Updating Ranges
 
 ```bash
-go run ./cmd/update-ranges
-go run ./cmd/update-ranges --if-changed
+(cd tools && go run ./cmd/update-ranges)
+(cd tools && go run ./cmd/update-ranges --if-changed)
 ```
 
 ## License

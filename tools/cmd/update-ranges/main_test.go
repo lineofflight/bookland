@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/lineofflight/bookland/internal/rangemessage"
+	"github.com/lineofflight/bookland/tools/internal/rangemessage"
 )
 
 func buildXMLFixture(serial, date string, firstLen int) string {
@@ -130,5 +130,31 @@ func TestRunRejectsSmallFixtureWithoutClobbering(t *testing.T) {
 	got, err := os.ReadFile(outPath)
 	if err != nil || !bytes.Equal(got, sentinel) {
 		t.Fatalf("existing file clobbered on failed validation: %q, %v", got, err)
+	}
+}
+
+func TestRunDefaultOutPath(t *testing.T) {
+	root := t.TempDir()
+	toolsDir := filepath.Join(root, "tools")
+	if err := os.MkdirAll(toolsDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	xmlPath := filepath.Join(toolsDir, "RangeMessage.xml")
+	if err := os.WriteFile(xmlPath, []byte(buildXMLFixture("s-default", "Wed, 16 Dec 2026 09:00:00 UTC", 2)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Chdir(toolsDir)
+	var stdout bytes.Buffer
+	if err := run(context.Background(), []string{"--from", "RangeMessage.xml"}, &stdout); err != nil {
+		t.Fatalf("run default --out: %v", err)
+	}
+
+	got, err := os.ReadFile(filepath.Join(root, "ranges.json"))
+	if err != nil {
+		t.Fatalf("read ../ranges.json: %v", err)
+	}
+	if !strings.Contains(string(got), `"serial": "s-default"`) {
+		t.Fatalf("unexpected ranges.json content:\n%s", got)
 	}
 }

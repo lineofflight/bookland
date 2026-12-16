@@ -1,6 +1,7 @@
 package bookland_test
 
 import (
+	"bytes"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -9,7 +10,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/lineofflight/bookland"
+	"github.com/lineofflight/bookland/go"
 )
 
 const customRangesJSON = `{
@@ -30,6 +31,22 @@ const customRangesJSON = `{
     }
   }
 }`
+
+func TestEmbeddedRangesMatchesRoot(t *testing.T) {
+	t.Parallel()
+
+	embedded, err := os.ReadFile("ranges.json")
+	if err != nil {
+		t.Fatalf("read go/ranges.json: %v", err)
+	}
+	canonical, err := os.ReadFile(filepath.Join("..", "ranges.json"))
+	if err != nil {
+		t.Fatalf("read root ranges.json: %v", err)
+	}
+	if !bytes.Equal(embedded, canonical) {
+		t.Fatal("go/ranges.json differs from canonical ../ranges.json")
+	}
+}
 
 func TestDefaultRangesMetadata(t *testing.T) {
 	t.Parallel()
@@ -225,7 +242,7 @@ func TestOfflineDependencyBoundary(t *testing.T) {
 	for _, forbidden := range []string{
 		"net/http",
 		"net",
-		"github.com/lineofflight/bookland/internal/rangemessage",
+		"github.com/lineofflight/bookland/tools/internal/rangemessage",
 	} {
 		if slices.Contains(deps, forbidden) {
 			t.Errorf("package bookland must not depend on %s", forbidden)
