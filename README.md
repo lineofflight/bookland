@@ -27,7 +27,7 @@ For live book metadata, edition records, and library catalogue lookups, see [isb
 | Elixir | `elixir/` | `bookland` |
 | PHP | `php/` | `lineofflight/bookland` |
 
-Each package versions independently as `MAJOR.MINOR.YYYYMMDD`, where `YYYYMMDD` reflects the embedded range table or release date.
+Each package versions independently using SemVer (`MAJOR.MINOR.PATCH`), bumping `PATCH` on range table updates.
 
 ## Updating Ranges
 
