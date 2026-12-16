@@ -1,0 +1,33 @@
+module Bookland
+  class ISBN < Data
+    def self.new: (
+      isbn13: String,
+      prefix: String,
+      group: String?,
+      group_name: String?,
+      registrant: String?,
+      publication: String?,
+      check_digit: String
+    ) -> ISBN
+
+    def self.[]: (
+      isbn13: String,
+      prefix: String,
+      group: String?,
+      group_name: String?,
+      registrant: String?,
+      publication: String?,
+      check_digit: String
+    ) -> ISBN
+
+    def self.members: () -> Array[Symbol]
+
+    attr_reader isbn13: String
+    attr_reader prefix: String
+    attr_reader group: String?
+    attr_reader group_name: String?
+    attr_reader registrant: String?
+    attr_reader publication: String?
+    attr_reader check_digit: String
+  end
+end

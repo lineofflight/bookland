@@ -4,4 +4,5 @@
 - Version: `Bookland::VERSION` in `lib/bookland/version.rb` uses plain SemVer (`4.0.0`), with patch bumps for range updates.
 - Embedded ranges: `lib/bookland/data/ranges.json` must match root `../../ranges.json` byte for byte.
 - API: `Bookland.parse`, `Bookland::ISBN` (`parse`, `valid?`, `valid_10?`, `valid_13?`, `clean`, `check_digit_10`, `check_digit_13`, `hyphenate`, `language`, `#to_s`, `#to_10`, `#assigned?`, `#language`), `Bookland::Ranges` (`default`, `from_json`, `from_file`, `#hyphenate`, `#decode`), and `Bookland::Error` (`InvalidISBN`, `InvalidCheckDigit`).
-- Commands: `bundle exec rake test` (or `ruby -Ilib:test -e 'Dir.glob("test/**/*_test.rb").sort.each { require_relative _1 }'`) and `gem build bookland.gemspec`.
+- Types & style: inline RBS annotations across `lib/` (with `Data.define` shims in `sig/`) checked by Steep, plus RuboCop (`rubocop-shopify` preset with `def self.` class methods).
+- Commands: `bundle exec rake` (runs `rubocop`, `steep`, and `test`), `bundle exec rubocop`, `bundle exec steep check`, `bundle exec rake test`, and `gem build bookland.gemspec`.

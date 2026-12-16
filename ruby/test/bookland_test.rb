@@ -4,6 +4,7 @@ require_relative "test_helper"
 require "rbconfig"
 require "tmpdir"
 
+# rubocop:disable Minitest/MultipleAssertions
 class BooklandTest < Minitest::Test
   ROOT_RANGES_PATH = File.expand_path("../../ranges.json", __dir__)
   EMBEDDED_RANGES_PATH = File.expand_path("../lib/bookland/data/ranges.json", __dir__)
@@ -31,6 +32,7 @@ class BooklandTest < Minitest::Test
   def test_embedded_ranges_matches_root_byte_for_byte
     root_bytes = File.binread(ROOT_RANGES_PATH)
     embedded_bytes = File.binread(EMBEDDED_RANGES_PATH)
+
     refute_empty embedded_bytes
     assert_equal root_bytes, embedded_bytes, "ruby/lib/bookland/data/ranges.json is out of sync with root ranges.json"
   end
@@ -45,7 +47,7 @@ class BooklandTest < Minitest::Test
     assert_equal a, b
     assert_operator a, :eql?, b
     assert_equal a.hash, b.hash
-    assert_equal({ a => :found }.fetch(b), :found)
+    assert_equal(:found, { a => :found }.fetch(b))
 
     assert_predicate a, :frozen?
     [a.isbn13, a.prefix, a.group, a.group_name, a.registrant, a.publication, a.check_digit].each do |field|
@@ -60,6 +62,7 @@ class BooklandTest < Minitest::Test
     end
 
     unassigned = a.with(registrant: nil, publication: nil)
+
     refute_predicate unassigned, :assigned?
     assert_equal "9780141439518", unassigned.to_s(hyphenated: true)
     assert_equal "0141439513", unassigned.to_10(hyphenated: true)
@@ -67,6 +70,7 @@ class BooklandTest < Minitest::Test
 
   def test_to_s_and_to_10_formatting
     isbn = Bookland.parse("0-8044-2957-x")
+
     assert_equal "9780804429573", isbn.to_s
     assert_equal "9780804429573", "#{isbn}"
     assert_equal "978-0-8044-2957-3", isbn.to_s(hyphenated: true)
@@ -74,18 +78,21 @@ class BooklandTest < Minitest::Test
     assert_equal "0-8044-2957-X", isbn.to_10(hyphenated: true)
 
     isbn_979 = Bookland.parse("979-10-375-0000-7")
+
     assert_equal "9791037500007", isbn_979.to_s
     assert_equal "979-10-375-0000-7", isbn_979.to_s(hyphenated: true)
     assert_nil isbn_979.to_10
     assert_nil isbn_979.to_10(hyphenated: true)
 
     unassigned_reg = Bookland.parse("9786270000001")
+
     refute_predicate unassigned_reg, :assigned?
     assert_equal "9786270000001", unassigned_reg.to_s(hyphenated: true)
     assert_equal "6270000009", unassigned_reg.to_10
     assert_equal "6270000009", unassigned_reg.to_10(hyphenated: true)
 
     unassigned_grp = Bookland.parse("9786990000008")
+
     refute_predicate unassigned_grp, :assigned?
     assert_nil unassigned_grp.group
     assert_nil unassigned_grp.group_name
@@ -124,10 +131,12 @@ class BooklandTest < Minitest::Test
     RUBY
 
     out = IO.popen([RbConfig.ruby, "-I", lib_dir, "-e", script], &:read)
+
     assert_equal 0, $?.exitstatus
     assert_equal "ok", out
 
     default = Bookland::Ranges.default
+
     refute_empty default.serial
     refute_empty default.date
     refute_empty default.source
@@ -139,6 +148,7 @@ class BooklandTest < Minitest::Test
     default_serial = default_before.serial
 
     custom = Bookland::Ranges.from_json(CUSTOM_RANGES_JSON)
+
     assert_deeply_frozen(custom)
     assert_equal "custom-serial-1", custom.serial
     assert_equal "Wed, 16 Dec 2026 12:00:00 UTC", custom.date
@@ -148,6 +158,7 @@ class BooklandTest < Minitest::Test
     assert_equal "0-1414-3951-3", Bookland::ISBN.hyphenate("0141439513", ranges: custom)
 
     parsed_custom = Bookland.parse("9786990000008", ranges: custom)
+
     assert_predicate parsed_custom, :assigned?
     assert_equal "699", parsed_custom.group
     assert_equal "Custom Group", parsed_custom.group_name
@@ -161,6 +172,7 @@ class BooklandTest < Minitest::Test
       path = File.join(dir, "custom_ranges.json")
       File.write(path, CUSTOM_RANGES_JSON)
       from_file = Bookland::Ranges.from_file(path)
+
       assert_equal custom, from_file
       assert_deeply_frozen(from_file)
     end
@@ -223,27 +235,33 @@ class BooklandTest < Minitest::Test
 
   private
 
-  def assert_deeply_frozen(obj, seen = {}.compare_by_identity)
+  def assert_deeply_frozen(obj)
+    check_deeply_frozen(obj, {}.compare_by_identity)
+  end
+
+  def check_deeply_frozen(obj, seen)
     return if obj.nil? || obj.is_a?(Numeric) || obj == true || obj == false
     return if seen.key?(obj)
 
     seen[obj] = true
+
     assert_predicate obj, :frozen?, "expected #{obj.class} to be frozen"
 
     case obj
     when Hash
       obj.each do |k, v|
-        assert_deeply_frozen(k, seen)
-        assert_deeply_frozen(v, seen)
+        check_deeply_frozen(k, seen)
+        check_deeply_frozen(v, seen)
       end
     when Array
-      obj.each { |item| assert_deeply_frozen(item, seen) }
+      obj.each { |item| check_deeply_frozen(item, seen) }
     when Data
-      obj.members.each { |m| assert_deeply_frozen(obj.public_send(m), seen) }
+      obj.members.each { |m| check_deeply_frozen(obj.public_send(m), seen) }
     else
       obj.instance_variables.each do |ivar|
-        assert_deeply_frozen(obj.instance_variable_get(ivar), seen)
+        check_deeply_frozen(obj.instance_variable_get(ivar), seen)
       end
     end
   end
 end
+# rubocop:enable Minitest/MultipleAssertions

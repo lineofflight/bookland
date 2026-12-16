@@ -1,0 +1,19 @@
+plugins:
+  - rubocop-minitest
+  - rubocop-on-rbs
+  - rubocop-performance
+  - rubocop-rake
+
+inherit_gem:
+  rubocop-shopify: rubocop.yml
+
+AllCops:
+  NewCops: enable
+  TargetRubyVersion: 3.2
+
+RBS:
+  Enabled: true
+
+# Steep reads a method inside `class << self` as an instance method when it checks inline RBS.
+Style/ClassMethodsDefinitions:
+  EnforcedStyle: def_self
