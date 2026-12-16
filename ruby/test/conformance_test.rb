@@ -3,6 +3,7 @@
 require_relative "test_helper"
 require "json"
 
+# rubocop:disable Minitest/MultipleAssertions
 class ConformanceTest < Minitest::Test
   SPEC_PATH = File.expand_path("../../spec/tests.json", __dir__)
   SUITE = JSON.parse(File.read(SPEC_PATH, encoding: Encoding::UTF_8)).freeze
@@ -32,6 +33,7 @@ class ConformanceTest < Minitest::Test
   def test_clean
     SUITE.fetch("clean").each do |tc|
       got = Bookland::ISBN.clean(tc.fetch("input"))
+
       assert_equal tc.fetch("expected"), got, "clean(#{tc["input"].inspect})"
       assert_predicate got, :frozen?
     end
@@ -142,6 +144,7 @@ class ConformanceTest < Minitest::Test
       input = tc.fetch("input")
       expected = tc.fetch("expected")
       got = Bookland::ISBN.hyphenate(input)
+
       assert_equal expected, got, "ISBN.hyphenate(#{input.inspect})"
       assert_equal expected, Bookland::Ranges.default.hyphenate(input), "Ranges#hyphenate(#{input.inspect})"
       assert_predicate got, :frozen?
@@ -189,6 +192,7 @@ class ConformanceTest < Minitest::Test
     else
       assert_equal expected.fetch("isbn10"), isbn.to_10, "#{input}: to_10"
     end
+
     assert_equal expected.fetch("hyphenated"), isbn.to_s(hyphenated: true), "#{input}: hyphenated"
     assert_equal expected.fetch("prefix"), isbn.prefix, "#{input}: prefix"
     assert_opt_equal expected.fetch("group"), isbn.group, "#{input}: group"
@@ -208,3 +212,4 @@ class ConformanceTest < Minitest::Test
     end
   end
 end
+# rubocop:enable Minitest/MultipleAssertions

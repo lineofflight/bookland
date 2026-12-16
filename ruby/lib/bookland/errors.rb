@@ -6,8 +6,13 @@ module Bookland
   class InvalidISBN < Error; end
 
   class InvalidCheckDigit < Error
-    attr_reader :given, :corrected, :isbn13
+    # @rbs @given: String
+    # @rbs @corrected: String
+    # @rbs @isbn13: String
 
+    attr_reader :given, :corrected, :isbn13 #: String
+
+    #: (?String? message, given: String, corrected: String, isbn13: String) -> void
     def initialize(message = nil, given:, corrected:, isbn13:)
       @given = -String(given)
       @corrected = -String(corrected)

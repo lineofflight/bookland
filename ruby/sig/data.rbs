@@ -1,0 +1,5 @@
+# The core signature omits Data#initialize, which Data subclasses call via super.
+class Data
+  def initialize: (**untyped) -> void
+                | ...
+end

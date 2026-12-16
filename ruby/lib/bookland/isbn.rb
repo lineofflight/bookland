@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 module Bookland
+  # @rbs skip
   ISBN = Data.define(
     :isbn13,
     :prefix,
@@ -12,25 +13,25 @@ module Bookland
   )
 
   class ISBN
-    LABEL_RE = /\A[ \t\n\f\r]*isbn(?:-?1[03])?[ \t\n\f\r]*:?/i
+    LABEL_RE = /\A[ \t\n\f\r]*isbn(?:-?1[03])?[ \t\n\f\r]*:?/i #: Regexp
     private_constant :LABEL_RE
 
-    STRIP_RE = /[- \t\u00a0\u2010-\u2015\u2212]/
+    STRIP_RE = /[- \t\u00a0\u2010-\u2015\u2212]/ #: Regexp
     private_constant :STRIP_RE
 
-    DIGITS_9_RE = /\A[0-9]{9}\z/
+    DIGITS_9_RE = /\A[0-9]{9}\z/ #: Regexp
     private_constant :DIGITS_9_RE
 
-    DIGITS_12_RE = /\A[0-9]{12}\z/
+    DIGITS_12_RE = /\A[0-9]{12}\z/ #: Regexp
     private_constant :DIGITS_12_RE
 
-    ISBN10_SHAPED_RE = /\A[0-9]{9}[0-9X]\z/
+    ISBN10_SHAPED_RE = /\A[0-9]{9}[0-9X]\z/ #: Regexp
     private_constant :ISBN10_SHAPED_RE
 
-    ISBN13_SHAPED_RE = /\A97[89][0-9]{10}\z/
+    ISBN13_SHAPED_RE = /\A97[89][0-9]{10}\z/ #: Regexp
     private_constant :ISBN13_SHAPED_RE
 
-    CHECK_DIGITS = %w[0 1 2 3 4 5 6 7 8 9 X].freeze
+    CHECK_DIGITS = %w[0 1 2 3 4 5 6 7 8 9 X].freeze #: Array[String]
     private_constant :CHECK_DIGITS
 
     LANGUAGE_PREFIXES = {
@@ -78,156 +79,182 @@ module Bookland
       "9787" => "zh",
       "978957" => "zh",
       "978986" => "zh"
-    }.freeze
+    }.freeze #: Hash[String, String]
     private_constant :LANGUAGE_PREFIXES
 
-    class << self
-      def clean(input)
-        str = String.try_convert(input)
-        raise TypeError, "no implicit conversion of #{input.class} into String" unless str
-        raise ArgumentError, "invalid byte sequence in #{str.encoding}" unless str.valid_encoding?
+    #: (String input) -> String
+    def self.clean(input)
+      str = String.try_convert(input)
+      raise TypeError, "no implicit conversion of #{input.class} into String" unless str
+      raise ArgumentError, "invalid byte sequence in #{str.encoding}" unless str.valid_encoding?
 
-        str = str.encode(Encoding::UTF_8) if str.encoding != Encoding::UTF_8 && !str.ascii_only?
-        -str.sub(LABEL_RE, "").gsub(STRIP_RE, "").tr("x", "X")
+      str = str.encode(Encoding::UTF_8) if str.encoding != Encoding::UTF_8 && !str.ascii_only?
+      -str.sub(LABEL_RE, "").gsub(STRIP_RE, "").tr("x", "X")
+    end
+
+    #: (String? first9) -> String?
+    def self.check_digit_10(first9)
+      str = coerce_valid_string(first9)
+      return nil unless str && DIGITS_9_RE.match?(str)
+
+      sum = 0
+      9.times do |i|
+        byte = str.getbyte(i) #: Integer
+        sum += (byte - 48) * (10 - i)
       end
+      CHECK_DIGITS.fetch((11 - (sum % 11)) % 11)
+    end
 
-      def check_digit_10(first9)
-        str = coerce_valid_string(first9)
-        return nil unless str && DIGITS_9_RE.match?(str)
+    #: (String? first12) -> String?
+    def self.check_digit_13(first12)
+      str = coerce_valid_string(first12)
+      return nil unless str && DIGITS_12_RE.match?(str)
 
-        sum = 0
-        9.times do |i|
-          sum += (str.getbyte(i) - 48) * (10 - i)
+      sum = 0
+      12.times do |i|
+        byte = str.getbyte(i) #: Integer
+        d = byte - 48
+        sum += i.odd? ? d * 3 : d
+      end
+      CHECK_DIGITS.fetch((10 - (sum % 10)) % 10)
+    end
+
+    #: (untyped input) -> bool
+    def self.valid_10?(input)
+      cleaned = safe_clean(input)
+      return false unless cleaned && isbn10_shaped?(cleaned)
+
+      check_digit_10(cleaned.byteslice(0, 9)) == cleaned.byteslice(9, 1)
+    end
+
+    #: (untyped input) -> bool
+    def self.valid_13?(input)
+      cleaned = safe_clean(input)
+      return false unless cleaned && isbn13_shaped?(cleaned)
+
+      check_digit_13(cleaned.byteslice(0, 12)) == cleaned.byteslice(12, 1)
+    end
+
+    #: (untyped input) -> bool
+    def self.valid?(input)
+      !canonical_13(input).nil?
+    end
+
+    #: (String input, ?ranges: Ranges) -> ISBN
+    def self.parse(input, ranges: Ranges.default)
+      raise TypeError, "ranges must be a Bookland::Ranges" unless ranges.is_a?(Ranges)
+
+      cleaned = safe_clean(input)
+      raise InvalidISBN, "invalid ISBN: #{input.inspect}" unless cleaned
+
+      if isbn13_shaped?(cleaned)
+        first12 = cleaned.byteslice(0, 12)
+        expected = check_digit_13(first12)
+        if cleaned.byteslice(12, 1) != expected
+          corrected = -"#{first12}#{expected}"
+          raise InvalidCheckDigit.new(given: cleaned, corrected: corrected, isbn13: corrected)
         end
-        CHECK_DIGITS[(11 - (sum % 11)) % 11]
-      end
-
-      def check_digit_13(first12)
-        str = coerce_valid_string(first12)
-        return nil unless str && DIGITS_12_RE.match?(str)
-
-        sum = 0
-        12.times do |i|
-          d = str.getbyte(i) - 48
-          sum += i.odd? ? d * 3 : d
+        ranges.send(:decode_canonical, cleaned) #: ISBN
+      elsif isbn10_shaped?(cleaned)
+        first9 = cleaned.byteslice(0, 9)
+        expected10 = check_digit_10(first9)
+        prefix12 = "978#{first9}"
+        isbn13 = -"#{prefix12}#{check_digit_13(prefix12)}"
+        if cleaned.byteslice(9, 1) != expected10
+          corrected10 = -"#{first9}#{expected10}"
+          raise InvalidCheckDigit.new(given: cleaned, corrected: corrected10, isbn13: isbn13)
         end
-        CHECK_DIGITS[(10 - (sum % 10)) % 10]
-      end
-
-      def valid_10?(input)
-        cleaned = safe_clean(input)
-        return false unless cleaned && isbn10_shaped?(cleaned)
-
-        check_digit_10(cleaned.byteslice(0, 9)) == cleaned.byteslice(9, 1)
-      end
-
-      def valid_13?(input)
-        cleaned = safe_clean(input)
-        return false unless cleaned && isbn13_shaped?(cleaned)
-
-        check_digit_13(cleaned.byteslice(0, 12)) == cleaned.byteslice(12, 1)
-      end
-
-      def valid?(input)
-        !canonical_13(input).nil?
-      end
-
-      def parse(input, ranges: Ranges.default)
-        raise TypeError, "ranges must be a Bookland::Ranges" unless ranges.is_a?(Ranges)
-
-        cleaned = safe_clean(input)
-        raise InvalidISBN, "invalid ISBN: #{input.inspect}" unless cleaned
-
-        if isbn13_shaped?(cleaned)
-          first12 = cleaned.byteslice(0, 12)
-          expected = check_digit_13(first12)
-          if cleaned.byteslice(12, 1) != expected
-            corrected = -"#{first12}#{expected}"
-            raise InvalidCheckDigit.new(given: cleaned, corrected: corrected, isbn13: corrected)
-          end
-          ranges.send(:decode_canonical, cleaned)
-        elsif isbn10_shaped?(cleaned)
-          first9 = cleaned.byteslice(0, 9)
-          expected10 = check_digit_10(first9)
-          prefix12 = "978#{first9}"
-          isbn13 = -"#{prefix12}#{check_digit_13(prefix12)}"
-          if cleaned.byteslice(9, 1) != expected10
-            corrected10 = -"#{first9}#{expected10}"
-            raise InvalidCheckDigit.new(given: cleaned, corrected: corrected10, isbn13: isbn13)
-          end
-          ranges.send(:decode_canonical, isbn13)
-        else
-          raise InvalidISBN, "invalid ISBN: #{input.inspect}"
-        end
-      end
-
-      def hyphenate(input, ranges: Ranges.default)
-        raise TypeError, "ranges must be a Bookland::Ranges" unless ranges.is_a?(Ranges)
-
-        ranges.hyphenate(input)
-      end
-
-      def language(input)
-        cleaned = safe_clean(input)
-        return nil unless cleaned
-
-        as13 =
-          if isbn13_shaped?(cleaned)
-            cleaned
-          elsif isbn10_shaped?(cleaned)
-            "978#{cleaned.byteslice(0, 9)}0"
-          else
-            return nil
-          end
-
-        LANGUAGE_PREFIXES[as13.byteslice(0, 6)] ||
-          LANGUAGE_PREFIXES[as13.byteslice(0, 5)] ||
-          LANGUAGE_PREFIXES[as13.byteslice(0, 4)]
-      end
-
-      private
-
-      def coerce_valid_string(value)
-        str = String.try_convert(value)
-        return nil unless str && str.valid_encoding?
-
-        str
-      end
-
-      def safe_clean(input)
-        str = coerce_valid_string(input)
-        return nil unless str
-
-        clean(str)
-      rescue EncodingError
-        nil
-      end
-
-      def isbn10_shaped?(cleaned)
-        ISBN10_SHAPED_RE.match?(cleaned)
-      end
-
-      def isbn13_shaped?(cleaned)
-        ISBN13_SHAPED_RE.match?(cleaned)
-      end
-
-      def canonical_13(input)
-        cleaned = safe_clean(input)
-        return nil unless cleaned
-
-        if isbn13_shaped?(cleaned)
-          first12 = cleaned.byteslice(0, 12)
-          cleaned.byteslice(12, 1) == check_digit_13(first12) ? cleaned : nil
-        elsif isbn10_shaped?(cleaned)
-          first9 = cleaned.byteslice(0, 9)
-          return nil unless cleaned.byteslice(9, 1) == check_digit_10(first9)
-
-          prefix12 = "978#{first9}"
-          -"#{prefix12}#{check_digit_13(prefix12)}"
-        end
+        ranges.send(:decode_canonical, isbn13) #: ISBN
+      else
+        raise InvalidISBN, "invalid ISBN: #{input.inspect}"
       end
     end
 
+    #: (String input, ?ranges: Ranges) -> String
+    def self.hyphenate(input, ranges: Ranges.default)
+      raise TypeError, "ranges must be a Bookland::Ranges" unless ranges.is_a?(Ranges)
+
+      ranges.hyphenate(input)
+    end
+
+    #: (String? input) -> String?
+    def self.language(input)
+      cleaned = safe_clean(input)
+      return nil unless cleaned
+
+      as13 =
+        if isbn13_shaped?(cleaned)
+          cleaned
+        elsif isbn10_shaped?(cleaned)
+          "978#{cleaned.byteslice(0, 9)}0"
+        else
+          return nil
+        end
+
+      p6 = as13.byteslice(0, 6) #: String
+      p5 = as13.byteslice(0, 5) #: String
+      p4 = as13.byteslice(0, 4) #: String
+      LANGUAGE_PREFIXES[p6] || LANGUAGE_PREFIXES[p5] || LANGUAGE_PREFIXES[p4]
+    end
+
+    #: (untyped value) -> String?
+    def self.coerce_valid_string(value)
+      str = String.try_convert(value)
+      return nil unless str && str.valid_encoding?
+
+      str
+    end
+    private_class_method :coerce_valid_string
+
+    #: (untyped input) -> String?
+    def self.safe_clean(input)
+      str = coerce_valid_string(input)
+      return nil unless str
+
+      clean(str)
+    rescue EncodingError
+      nil
+    end
+    private_class_method :safe_clean
+
+    #: (String cleaned) -> bool
+    def self.isbn10_shaped?(cleaned)
+      ISBN10_SHAPED_RE.match?(cleaned)
+    end
+    private_class_method :isbn10_shaped?
+
+    #: (String cleaned) -> bool
+    def self.isbn13_shaped?(cleaned)
+      ISBN13_SHAPED_RE.match?(cleaned)
+    end
+    private_class_method :isbn13_shaped?
+
+    #: (untyped input) -> String?
+    def self.canonical_13(input)
+      cleaned = safe_clean(input)
+      return nil unless cleaned
+
+      if isbn13_shaped?(cleaned)
+        first12 = cleaned.byteslice(0, 12)
+        cleaned.byteslice(12, 1) == check_digit_13(first12) ? cleaned : nil
+      elsif isbn10_shaped?(cleaned)
+        first9 = cleaned.byteslice(0, 9)
+        return nil unless cleaned.byteslice(9, 1) == check_digit_10(first9)
+
+        prefix12 = "978#{first9}"
+        -"#{prefix12}#{check_digit_13(prefix12)}"
+      end
+    end
+    private_class_method :canonical_13
+
+    # @rbs isbn13: String
+    # @rbs prefix: String
+    # @rbs group: String?
+    # @rbs group_name: String?
+    # @rbs registrant: String?
+    # @rbs publication: String?
+    # @rbs check_digit: String
+    # @rbs return: void
     def initialize(isbn13:, prefix:, group:, group_name:, registrant:, publication:, check_digit:)
       super(
         isbn13: -String(isbn13),
@@ -240,12 +267,14 @@ module Bookland
       )
     end
 
+    #: (?hyphenated: bool) -> String
     def to_s(hyphenated: false)
       return isbn13 unless hyphenated && assigned?
 
       -"#{prefix}-#{group}-#{registrant}-#{publication}-#{check_digit}"
     end
 
+    #: (?hyphenated: bool) -> String?
     def to_10(hyphenated: false)
       return nil unless prefix == "978"
 
@@ -256,10 +285,12 @@ module Bookland
       -"#{group}-#{registrant}-#{publication}-#{cd10}"
     end
 
+    #: () -> bool
     def assigned?
       !publication.nil?
     end
 
+    #: () -> String?
     def language
       self.class.language(isbn13)
     end

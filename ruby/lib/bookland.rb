@@ -6,6 +6,7 @@ require_relative "bookland/ranges"
 require_relative "bookland/isbn"
 
 module Bookland
+  #: (String input, ?ranges: Ranges) -> ISBN
   def self.parse(input, ranges: Ranges.default)
     ISBN.parse(input, ranges: ranges)
   end

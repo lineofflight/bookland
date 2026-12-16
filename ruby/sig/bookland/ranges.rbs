@@ -1,0 +1,20 @@
+module Bookland
+  class Ranges
+    self.@default: Ranges?
+
+    class Rule < Data
+      def self.new: (low: Integer, high: Integer, length: Integer) -> Rule
+
+      attr_reader low: Integer
+      attr_reader high: Integer
+      attr_reader length: Integer
+    end
+
+    class Group < Data
+      def self.new: (name: String, ranges: Array[Rule]) -> Group
+
+      attr_reader name: String
+      attr_reader ranges: Array[Rule]
+    end
+  end
+end
