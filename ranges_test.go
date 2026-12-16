@@ -1,0 +1,234 @@
+package bookland_test
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/lineofflight/bookland"
+)
+
+const customRangesJSON = `{
+  "source": "https://example.test/custom-ranges.xml",
+  "serial": "custom-serial-001",
+  "date": "Wed, 16 Dec 2026 00:00:00 UTC",
+  "prefixes": {
+    "978": [[0, 5999999, 1], [9990000, 9999999, 5]]
+  },
+  "groups": {
+    "978-0": {
+      "name": "Custom English",
+      "ranges": [[0, 9999999, 4]]
+    },
+    "978-99992": {
+      "name": "Full Length Registrant",
+      "ranges": [[5000000, 5999999, 4]]
+    }
+  }
+}`
+
+func TestDefaultRangesMetadata(t *testing.T) {
+	t.Parallel()
+
+	d1 := bookland.Default()
+	d2 := bookland.Default()
+	if d1 == nil {
+		t.Fatal("Default() returned nil")
+	}
+	if d1 != d2 {
+		t.Error("Default() did not return singleton *Ranges pointer")
+	}
+	if got := d1.Source(); got != "https://www.isbn-international.org/export_rangemessage.xml" {
+		t.Errorf("Default().Source() = %q", got)
+	}
+	if d1.Serial() == "" {
+		t.Error("Default().Serial() is empty")
+	}
+	if d1.Date() == "" {
+		t.Error("Default().Date() is empty")
+	}
+}
+
+func TestCustomRangesLoadAndImmutability(t *testing.T) {
+	t.Parallel()
+
+	buf := []byte(customRangesJSON)
+	custom, err := bookland.Load(buf)
+	if err != nil {
+		t.Fatalf("Load(custom): %v", err)
+	}
+
+	// Mutate input buffer after Load to verify Ranges holds no mutable reference to input bytes.
+	for i := range buf {
+		buf[i] = 'x'
+	}
+
+	if custom.Source() != "https://example.test/custom-ranges.xml" {
+		t.Errorf("custom.Source() = %q", custom.Source())
+	}
+	if custom.Serial() != "custom-serial-001" {
+		t.Errorf("custom.Serial() = %q", custom.Serial())
+	}
+	if custom.Date() != "Wed, 16 Dec 2026 00:00:00 UTC" {
+		t.Errorf("custom.Date() = %q", custom.Date())
+	}
+
+	// Custom ranges split 978-0 registrant at length 4, while Default() stays length 2.
+	if got := custom.Hyphenate("9780141439518"); got != "978-0-1414-3951-8" {
+		t.Errorf("custom.Hyphenate = %q; want 978-0-1414-3951-8", got)
+	}
+	if got := bookland.Hyphenate("9780141439518"); got != "978-0-14-143951-8" {
+		t.Errorf("Default Hyphenate mutated: got %q; want 978-0-14-143951-8", got)
+	}
+
+	info, ok := custom.Decode("9780141439518")
+	if !ok {
+		t.Fatal("custom.Decode(9780141439518) returned false")
+	}
+	if info.GroupName != "Custom English" || info.Registrant != "1414" || info.Publication != "3951" || !info.Assigned {
+		t.Errorf("custom.Decode(9780141439518) = %+v", info)
+	}
+
+	defInfo, ok := bookland.Decode("9780141439518")
+	if !ok || defInfo.GroupName != "English language" || defInfo.Registrant != "14" || defInfo.Publication != "143951" {
+		t.Errorf("Default Decode mutated: %+v", defInfo)
+	}
+
+	// Prefix rule [0, 5999999, 1] matches digit "3", but "978-3" is absent from custom groups.
+	unassignedGroup, ok := custom.Decode("9783161484100")
+	if !ok {
+		t.Fatal("custom.Decode(9783161484100) returned false")
+	}
+	if unassignedGroup.Assigned || unassignedGroup.Group != "" || unassignedGroup.GroupName != "" || unassignedGroup.Hyphenated != "9783161484100" {
+		t.Errorf("custom.Decode(unassigned group) = %+v", unassignedGroup)
+	}
+
+	// Registrant rule of length 4 on 5-digit group 99992 leaves 0 publication digits -> unassigned.
+	noPub, ok := custom.Decode("9789999250009")
+	if !ok {
+		t.Fatal("custom.Decode(9789999250009) returned false")
+	}
+	if noPub.Assigned || noPub.Group != "99992" || noPub.GroupName != "Full Length Registrant" || noPub.Registrant != "" || noPub.Publication != "" {
+		t.Errorf("custom.Decode(zero publication digits) = %+v", noPub)
+	}
+	if got := custom.Hyphenate("9789999250009"); got != "9789999250009" {
+		t.Errorf("custom.Hyphenate(zero publication digits) = %q; want unhyphenated", got)
+	}
+}
+
+func TestLoadFile(t *testing.T) {
+	t.Parallel()
+
+	rootRanges, err := bookland.LoadFile("ranges.json")
+	if err != nil {
+		t.Fatalf("LoadFile(ranges.json): %v", err)
+	}
+	if rootRanges.Serial() != bookland.Default().Serial() || rootRanges.Date() != bookland.Default().Date() {
+		t.Errorf("LoadFile metadata = (%q, %q); want (%q, %q)",
+			rootRanges.Serial(), rootRanges.Date(), bookland.Default().Serial(), bookland.Default().Date())
+	}
+
+	path := filepath.Join(t.TempDir(), "custom.json")
+	if err := os.WriteFile(path, []byte(customRangesJSON), 0o600); err != nil {
+		t.Fatalf("write temp custom.json: %v", err)
+	}
+	custom, err := bookland.LoadFile(path)
+	if err != nil {
+		t.Fatalf("LoadFile(custom.json): %v", err)
+	}
+	if got := custom.Hyphenate("0141439513"); got != "0-1414-3951-3" {
+		t.Errorf("custom.Hyphenate(0141439513) = %q; want 0-1414-3951-3", got)
+	}
+
+	if _, err := bookland.LoadFile(filepath.Join(t.TempDir(), "missing.json")); err == nil {
+		t.Error("LoadFile(missing.json) succeeded; want error")
+	}
+}
+
+func TestLoadRejectsInvalidPayloads(t *testing.T) {
+	t.Parallel()
+
+	badPayloads := []string{
+		``,
+		`{`,
+		`{}`,
+		`{"prefixes": {}, "groups": {"978-0": {"name": "English", "ranges": [[0,1999999,2]]}}}`,
+		`{"prefixes": {"978": [[0,5999999,1]]}, "groups": {}}`,
+		`{"prefixes": {"978": [[0,5999999]]}, "groups": {"978-0": {"name": "English", "ranges": [[0,1999999,2]]}}}`,
+		`{"prefixes": {"978": [[0,5999999,1,2]]}, "groups": {"978-0": {"name": "English", "ranges": [[0,1999999,2]]}}}`,
+		`{"prefixes": {"978": [[-1,5999999,1]]}, "groups": {"978-0": {"name": "English", "ranges": [[0,1999999,2]]}}}`,
+		`{"prefixes": {"978": [[6000000,5999999,1]]}, "groups": {"978-0": {"name": "English", "ranges": [[0,1999999,2]]}}}`,
+		`{"prefixes": {"978": [[0,10000000,1]]}, "groups": {"978-0": {"name": "English", "ranges": [[0,1999999,2]]}}}`,
+		`{"prefixes": {"978": [[0,5999999,0]]}, "groups": {"978-0": {"name": "English", "ranges": [[0,1999999,2]]}}}`,
+		`{"prefixes": {"978": [[0,5999999,8]]}, "groups": {"978-0": {"name": "English", "ranges": [[0,1999999,2]]}}}`,
+	}
+	for _, payload := range badPayloads {
+		if _, err := bookland.Load([]byte(payload)); err == nil {
+			t.Errorf("Load(%s) succeeded; want error", payload)
+		}
+	}
+}
+
+func TestConcurrentRangesAndOperations(t *testing.T) {
+	t.Parallel()
+
+	custom, err := bookland.Load([]byte(customRangesJSON))
+	if err != nil {
+		t.Fatalf("Load(custom): %v", err)
+	}
+
+	var wg sync.WaitGroup
+	for range 16 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for range 50 {
+				if d := bookland.Default(); d.Serial() == "" {
+					t.Error("empty serial")
+				}
+				if got := bookland.Hyphenate("9780141439518"); got != "978-0-14-143951-8" {
+					t.Errorf("Hyphenate = %q", got)
+				}
+				if got := custom.Hyphenate("9780141439518"); got != "978-0-1414-3951-8" {
+					t.Errorf("custom.Hyphenate = %q", got)
+				}
+				if info, ok := bookland.Decode("0-8044-2957-x"); !ok || info.ISBN10 != "080442957X" {
+					t.Errorf("Decode = %+v, %v", info, ok)
+				}
+				if info, ok := custom.Decode("9780141439518"); !ok || info.Registrant != "1414" {
+					t.Errorf("custom.Decode = %+v, %v", info, ok)
+				}
+				if got, err := bookland.Parse("ISBN 978-0-14-143951-8"); err != nil || got != "9780141439518" {
+					t.Errorf("Parse = %q, %v", got, err)
+				}
+				if got := bookland.Language("979-10-375-0000-7"); got != "fr" {
+					t.Errorf("Language = %q", got)
+				}
+			}
+		}()
+	}
+	wg.Wait()
+}
+
+func TestOfflineDependencyBoundary(t *testing.T) {
+	t.Parallel()
+
+	out, err := exec.Command("go", "list", "-f", "{{join .Deps \"\\n\"}}", ".").CombinedOutput()
+	if err != nil {
+		t.Fatalf("go list deps: %v\n%s", err, out)
+	}
+	deps := strings.Split(strings.TrimSpace(string(out)), "\n")
+	for _, forbidden := range []string{
+		"net/http",
+		"net",
+		"github.com/lineofflight/bookland/internal/rangemessage",
+	} {
+		if slices.Contains(deps, forbidden) {
+			t.Errorf("package bookland must not depend on %s", forbidden)
+		}
+	}
+}
