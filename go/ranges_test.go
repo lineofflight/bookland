@@ -137,6 +137,43 @@ func TestCustomRangesLoadAndImmutability(t *testing.T) {
 	}
 }
 
+func TestGroups(t *testing.T) {
+	t.Parallel()
+
+	custom, err := bookland.Load([]byte(customRangesJSON))
+	if err != nil {
+		t.Fatalf("Load(custom): %v", err)
+	}
+	want := []bookland.Group{
+		{Prefix: "978", Group: "0", Name: "Custom English"},
+		{Prefix: "978", Group: "99992", Name: "Full Length Registrant"},
+	}
+	got := custom.Groups()
+	if !slices.Equal(got, want) {
+		t.Fatalf("custom.Groups() = %+v; want %+v", got, want)
+	}
+
+	got[0].Name = "changed"
+	if again := custom.Groups(); !slices.Equal(again, want) {
+		t.Errorf("custom.Groups() after mutating a result = %+v; want %+v", again, want)
+	}
+
+	groups := bookland.Default().Groups()
+	if !slices.IsSortedFunc(groups, func(a, b bookland.Group) int {
+		return strings.Compare(a.Prefix+"-"+a.Group, b.Prefix+"-"+b.Group)
+	}) {
+		t.Error("Default().Groups() is not sorted")
+	}
+	for _, g := range []bookland.Group{
+		{Prefix: "978", Group: "0", Name: "English language"},
+		{Prefix: "979", Group: "8", Name: "United States"},
+	} {
+		if !slices.Contains(groups, g) {
+			t.Errorf("Default().Groups() is missing %+v", g)
+		}
+	}
+}
+
 func TestLoadFile(t *testing.T) {
 	t.Parallel()
 

@@ -86,6 +86,14 @@ ranges.Hyphenate("9780141439518")
 ranges.Decode("9780141439518")
 ```
 
+List the registration groups in a snapshot, sorted by prefix and group:
+
+```go
+for _, g := range ranges.Groups() {
+	fmt.Println(g.Prefix, g.Group, g.Name) // 978 0 English language, ...
+}
+```
+
 ## License
 
 MIT.

@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 )
@@ -63,6 +65,28 @@ func (r *Ranges) Serial() string { return r.serial }
 // Date returns the International ISBN Agency message date recorded in the range
 // snapshot.
 func (r *Ranges) Date() string { return r.date }
+
+// Group is a registration group in a range snapshot. Prefix and Group hold the
+// same values as in [Info], such as "979" and "8", and Name is the Agency's
+// name for the group, such as "United States".
+type Group struct {
+	Prefix string
+	Group  string
+	Name   string
+}
+
+// Groups returns the registration groups in r, sorted by prefix and then by
+// group as strings, so "979-10" comes before "979-8". Each call returns a new
+// slice.
+func (r *Ranges) Groups() []Group {
+	keys := slices.Sorted(maps.Keys(r.groups))
+	groups := make([]Group, len(keys))
+	for i, key := range keys {
+		prefix, grp, _ := strings.Cut(key, "-")
+		groups[i] = Group{Prefix: prefix, Group: grp, Name: r.groups[key].name}
+	}
+	return groups
+}
 
 type group struct {
 	name  string
