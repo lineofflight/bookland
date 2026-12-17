@@ -40,7 +40,6 @@ Repository = "https://github.com/lineofflight/bookland.git"
 Source = "https://github.com/lineofflight/bookland/tree/main/python"
 Issues = "https://github.com/lineofflight/bookland/issues"
 Changelog = "https://github.com/lineofflight/bookland/blob/main/CHANGELOG.md"
-"isbn.io" = "https://isbn.io"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/bookland"]

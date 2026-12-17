@@ -2,17 +2,11 @@
 
 Each package versions independently using SemVer (`MAJOR.MINOR.PATCH`). `MAJOR` marks breaking API changes and `MINOR` backwards-compatible additions in that language package. `PATCH` covers bug fixes and International ISBN Agency range refreshes, which bump every released package automatically and aren't listed here.
 
-## Unreleased
-
-Ruby 4.1.0, PHP 1.2.0, and Python, JavaScript, Rust, Elixir, Java, and .NET 1.1.0.
-
-- List the registration groups in a range snapshot, with their Agency names.
-
 ## 2026-12-17
 
-Go 1.1.0.
+Go, Python, JavaScript, Rust, Elixir, Java, and .NET 1.1.0, PHP 1.2.0, and Ruby 4.1.0.
 
-- List the registration groups in a range snapshot, with their Agency names (`Ranges.Groups`).
+- List the registration groups in a range snapshot, with their Agency names.
 
 ## 2026-12-16
 
