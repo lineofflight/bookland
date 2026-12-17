@@ -10,8 +10,8 @@ module Bookland
       attr_reader length: Integer
     end
 
-    class Group < Data
-      def self.new: (name: String, ranges: Array[Rule]) -> Group
+    class GroupEntry < Data
+      def self.new: (name: String, ranges: Array[Rule]) -> GroupEntry
 
       attr_reader name: String
       attr_reader ranges: Array[Rule]

@@ -21,6 +21,7 @@ class ConformanceTest < Minitest::Test
     hyphenate
     decode
     language
+    groups
   ].freeze
 
   def test_all_spec_sections_are_covered
@@ -179,6 +180,14 @@ class ConformanceTest < Minitest::Test
         assert_equal expected, got, "ISBN.language(#{input.inspect})"
         assert_predicate got, :frozen?
       end
+    end
+  end
+
+  def test_groups
+    names = Bookland::Ranges.default.groups.to_h { |g| ["#{g.prefix}-#{g.group}", g.name] }
+
+    SUITE.fetch("groups").each do |tc|
+      assert_opt_equal tc.fetch("expected"), names[tc.fetch("input")], "groups #{tc["input"]}"
     end
   end
 

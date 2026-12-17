@@ -79,6 +79,7 @@ Bookland.parse("foucault")
 {:ok, ranges} = Bookland.Ranges.from_file("/path/to/ranges.json")
 ranges.serial
 ranges.date
+Bookland.Ranges.groups(ranges) # [%Bookland.Group{prefix: "978", group: "0", name: "English language"}, ...]
 Bookland.hyphenate("9780141439518", ranges)
 Bookland.decode("9780141439518", ranges)
 Bookland.Ranges.hyphenate(ranges, "9780141439518")
@@ -87,4 +88,4 @@ Bookland.Ranges.decode(ranges, "9780141439518")
 
 ## License
 
-MIT.
+[MIT](https://github.com/lineofflight/bookland/blob/main/LICENSE)

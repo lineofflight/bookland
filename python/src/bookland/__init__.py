@@ -16,13 +16,14 @@ from .isbn import (
     valid_10,
     valid_13,
 )
-from .ranges import Ranges
+from .ranges import Group, Ranges
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 
 __all__ = [
     "ISBN",
     "BooklandError",
+    "Group",
     "InvalidCheckDigitError",
     "InvalidISBNError",
     "Ranges",

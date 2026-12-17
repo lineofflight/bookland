@@ -7,6 +7,7 @@ namespace LineOfFlight\Bookland\Tests;
 use LineOfFlight\Bookland\Bookland;
 use LineOfFlight\Bookland\InvalidCheckDigitException;
 use LineOfFlight\Bookland\InvalidIsbnException;
+use LineOfFlight\Bookland\Ranges;
 use PHPUnit\Framework\TestCase;
 
 final class ConformanceTest extends TestCase
@@ -24,6 +25,7 @@ final class ConformanceTest extends TestCase
         'hyphenate',
         'decode',
         'language',
+        'groups',
     ];
 
     /** @var array<string, list<array<string, mixed>>>|null */
@@ -251,6 +253,20 @@ final class ConformanceTest extends TestCase
                 Bookland::language($input),
                 sprintf('language[%d] (%s)', $idx, json_encode($input)),
             );
+        }
+    }
+
+    public function testGroups(): void
+    {
+        $names = [];
+        foreach (Ranges::default()->groups() as $group) {
+            $names[$group->prefix . '-' . $group->group] = $group->name;
+        }
+
+        foreach (self::suite()['groups'] as $idx => $case) {
+            $input = self::stringField($case, 'input');
+            $expected = self::nullableStringField($case, 'expected');
+            self::assertSame($expected, $names[$input] ?? null, sprintf('groups[%d] (%s)', $idx, $input));
         }
     }
 

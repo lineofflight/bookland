@@ -71,6 +71,7 @@ except bookland.InvalidCheckDigitError as err:
 ranges = bookland.Ranges.from_file("/path/to/ranges.json")
 ranges.serial
 ranges.date
+ranges.groups()  # (Group(prefix="978", group="0", name="English language"), ...)
 ranges.hyphenate("9780141439518")
 ranges.decode("9780141439518")  # ISBN or None
 bookland.parse("9780141439518", ranges=ranges)
@@ -78,4 +79,4 @@ bookland.parse("9780141439518", ranges=ranges)
 
 ## License
 
-MIT.
+[MIT](https://github.com/lineofflight/bookland/blob/main/LICENSE)

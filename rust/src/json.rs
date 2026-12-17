@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use crate::ranges::{Group, Ranges, RangesError, Rule};
+use crate::ranges::{GroupEntry, Ranges, RangesError, Rule};
 
 const MAX_SKIP_DEPTH: usize = 64;
 
@@ -71,7 +71,7 @@ impl<'a> Parser<'a> {
         let mut serial: Option<String> = None;
         let mut date: Option<String> = None;
         let mut prefixes: Option<BTreeMap<Box<str>, Box<[Rule]>>> = None;
-        let mut groups: Option<BTreeMap<Box<str>, Group>> = None;
+        let mut groups: Option<BTreeMap<Box<str>, GroupEntry>> = None;
 
         self.parse_object(|key, p| match key {
             "source" => {
@@ -154,7 +154,7 @@ impl<'a> Parser<'a> {
         Ok(map)
     }
 
-    fn parse_groups(&mut self) -> Result<BTreeMap<Box<str>, Group>, RangesError> {
+    fn parse_groups(&mut self) -> Result<BTreeMap<Box<str>, GroupEntry>, RangesError> {
         let mut map = BTreeMap::new();
         self.parse_object(|key, p| {
             if key.is_empty() {
@@ -170,7 +170,7 @@ impl<'a> Parser<'a> {
         Ok(map)
     }
 
-    fn parse_group(&mut self) -> Result<Group, RangesError> {
+    fn parse_group(&mut self) -> Result<GroupEntry, RangesError> {
         let mut name: Option<String> = None;
         let mut rules: Option<Box<[Rule]>> = None;
 
@@ -199,7 +199,7 @@ impl<'a> Parser<'a> {
         let Some(name) = name else {
             return Err(self.err("group entry missing 'name' string"));
         };
-        Ok(Group {
+        Ok(GroupEntry {
             name: name.into_boxed_str(),
             rules: rules.unwrap_or_else(|| Box::new([])),
         })

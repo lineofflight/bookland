@@ -66,7 +66,8 @@ class ConformanceTest {
             "to_10",
             "hyphenate",
             "decode",
-            "language"),
+            "language",
+            "groups"),
         SPEC.keySet());
   }
 
@@ -118,6 +119,13 @@ class ConformanceTest {
   @TestFactory
   Stream<DynamicTest> language() {
     return expect("language", s -> orNull(Bookland.language(s)));
+  }
+
+  @TestFactory
+  Stream<DynamicTest> groups() {
+    Map<String, String> names = new HashMap<>();
+    Ranges.defaultRanges().groups().forEach(g -> names.put(g.prefix() + "-" + g.group(), g.name()));
+    return expect("groups", names::get);
   }
 
   @TestFactory

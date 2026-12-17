@@ -31,7 +31,7 @@ public class ConformanceTests
     {
         var keys = Spec.EnumerateObject().Select(p => p.Name).Order().ToArray();
         Assert.Equal(
-            new[] { "check_digit_10", "check_digit_13", "clean", "decode", "hyphenate", "language", "parse", "to_10", "to_13", "valid", "valid_10", "valid_13" },
+            new[] { "check_digit_10", "check_digit_13", "clean", "decode", "groups", "hyphenate", "language", "parse", "to_10", "to_13", "valid", "valid_10", "valid_13" },
             keys);
     }
 
@@ -169,5 +169,14 @@ public class ConformanceTests
     {
         var c = Case("language", i);
         Assert.Equal(ExpectedString(c), Isbn.LanguageOf(Input(c)));
+    }
+
+    [Theory]
+    [MemberData(nameof(Cases), "groups")]
+    public void Groups(int i)
+    {
+        var c = Case("groups", i);
+        var group = Ranges.Default.Groups().SingleOrDefault(g => $"{g.Prefix}-{g.Group}" == Input(c));
+        Assert.Equal(ExpectedString(c), group?.Name);
     }
 }

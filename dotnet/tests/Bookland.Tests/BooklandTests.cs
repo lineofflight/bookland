@@ -174,6 +174,15 @@ public class BooklandTests
     }
 
     [Fact]
+    public void GroupsAreListedInOrder()
+    {
+        Assert.Equal([new RegistrationGroup("978", "0", "Custom group")], Ranges.FromJson(CustomJson).Groups());
+
+        var keys = Ranges.Default.Groups().Select(g => $"{g.Prefix}-{g.Group}").ToArray();
+        Assert.Equal(keys.Order(StringComparer.Ordinal), keys);
+    }
+
+    [Fact]
     public void CustomRangesDoNotMutateDefault()
     {
         _ = Ranges.FromJson(CustomJson);

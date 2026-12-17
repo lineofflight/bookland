@@ -75,10 +75,13 @@ use bookland::Ranges;
 
 let ranges = Ranges::from_file("/path/to/ranges.json")?;
 println!("{} ({})", ranges.serial(), ranges.date());
+for group in ranges.groups() {
+    println!("{}-{} {}", group.prefix, group.group, group.name); // 978-0 English language, ...
+}
 let hyphenated = ranges.hyphenate("9780141439518");
 let decoded = ranges.decode("9780141439518");
 ```
 
 ## License
 
-MIT.
+[MIT](https://github.com/lineofflight/bookland/blob/main/LICENSE)

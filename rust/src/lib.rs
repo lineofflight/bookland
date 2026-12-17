@@ -43,4 +43,4 @@ pub use isbn::{
     check_digit_10, check_digit_13, clean, language, parse, to_10, to_13, valid, valid_10,
     valid_13, ParseError,
 };
-pub use ranges::{decode, hyphenate, Decoded, Ranges, RangesError};
+pub use ranges::{decode, hyphenate, Decoded, Group, Ranges, RangesError};

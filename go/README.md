@@ -96,4 +96,4 @@ for _, g := range ranges.Groups() {
 
 ## License
 
-MIT.
+[MIT](https://github.com/lineofflight/bookland/blob/main/LICENSE)

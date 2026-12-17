@@ -1,7 +1,7 @@
 defmodule Bookland.MixProject do
   use Mix.Project
 
-  @version "1.0.1"
+  @version "1.1.0"
   @source_url "https://github.com/lineofflight/bookland"
 
   def project do
@@ -28,6 +28,7 @@ defmodule Bookland.MixProject do
       maintainers: ["Hakan Ensari"],
       licenses: ["MIT"],
       links: %{
+        "Changelog" => "#{@source_url}/blob/main/CHANGELOG.md",
         "GitHub" => @source_url,
         "isbn.io" => "https://isbn.io"
       },

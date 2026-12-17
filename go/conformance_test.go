@@ -24,6 +24,7 @@ type conformanceSuite struct {
 	Hyphenate    []stringCase `json:"hyphenate"`
 	Decode       []decodeCase `json:"decode"`
 	Language     []optStrCase `json:"language"`
+	Groups       []optStrCase `json:"groups"`
 }
 
 type stringCase struct {
@@ -296,6 +297,21 @@ func TestConformanceSpec(t *testing.T) {
 			want := deref(tc.Expected)
 			if got := bookland.Language(tc.Input); got != want {
 				t.Errorf("Language(%q) = %q; want %q", tc.Input, got, want)
+			}
+		}
+	})
+	t.Run("groups", func(t *testing.T) {
+		if len(suite.Groups) == 0 {
+			t.Fatal("empty groups cases")
+		}
+		names := map[string]string{}
+		for _, g := range bookland.Default().Groups() {
+			names[g.Prefix+"-"+g.Group] = g.Name
+		}
+		for _, tc := range suite.Groups {
+			got, ok := names[tc.Input]
+			if ok != (tc.Expected != nil) || got != deref(tc.Expected) {
+				t.Errorf("Groups()[%q] = (%q, %v); want %q", tc.Input, got, ok, deref(tc.Expected))
 			}
 		}
 	})

@@ -3,7 +3,9 @@ use std::fs;
 use std::path::PathBuf;
 use std::thread;
 
-use bookland::{decode, hyphenate, language, parse, Decoded, ParseError, Ranges, RangesError};
+use bookland::{
+    decode, hyphenate, language, parse, Decoded, Group, ParseError, Ranges, RangesError,
+};
 
 const CUSTOM_RANGES_JSON: &str = r#"{
   "source": "https://example.test/custom-ranges.xml",
@@ -102,6 +104,32 @@ fn custom_ranges_from_json_does_not_mutate_default() {
     assert_eq!(no_pub.publication, None);
     assert_eq!(no_pub.hyphenated, "9789999250009");
     assert_eq!(custom.hyphenate("9789999250009"), "9789999250009");
+}
+
+#[test]
+fn groups_are_listed_in_order() {
+    let group = |prefix: &str, group: &str, name: &str| Group {
+        prefix: prefix.to_string(),
+        group: group.to_string(),
+        name: name.to_string(),
+    };
+    let custom = Ranges::from_json(CUSTOM_RANGES_JSON).expect("parse custom ranges");
+    assert_eq!(
+        custom.groups(),
+        [
+            group("978", "0", "Custom English"),
+            group("978", "99992", "Full Length Registrant"),
+        ]
+    );
+
+    let keys: Vec<String> = Ranges::default()
+        .groups()
+        .iter()
+        .map(|g| format!("{}-{}", g.prefix, g.group))
+        .collect();
+    let mut sorted = keys.clone();
+    sorted.sort();
+    assert_eq!(keys, sorted);
 }
 
 #[test]

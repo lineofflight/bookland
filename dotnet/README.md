@@ -75,6 +75,7 @@ catch (InvalidCheckDigitException e)
 var ranges = Ranges.FromFile("/path/to/ranges.json");
 ranges.Serial;
 ranges.Date;
+ranges.Groups();                      // RegistrationGroup { Prefix = 978, Group = 0, Name = English language }, ...
 ranges.Hyphenate("9780141439518");
 ranges.Decode("9780141439518");       // Isbn or null
 Isbn.Parse("9780141439518", ranges);
@@ -82,4 +83,4 @@ Isbn.Parse("9780141439518", ranges);
 
 ## License
 
-MIT.
+[MIT](https://github.com/lineofflight/bookland/blob/main/LICENSE)

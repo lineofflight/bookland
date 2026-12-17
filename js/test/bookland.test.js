@@ -234,6 +234,22 @@ describe("Ranges immutability and custom snapshots", () => {
     assert.strictEqual(Ranges.default().serial, defaultSerial);
   });
 
+  it("lists registration groups in order as frozen values", () => {
+    const groups = Ranges.fromJSON(CUSTOM_RANGES_JSON).groups();
+    assert.deepStrictEqual(groups, [
+      { prefix: "978", group: "0", name: "Custom English" },
+      { prefix: "978", group: "699", name: "Custom Group" },
+      { prefix: "978", group: "99992", name: "Full Length Registrant" },
+    ]);
+    assert.ok(Object.isFrozen(groups));
+    assert.ok(groups.every((g) => Object.isFrozen(g)));
+
+    const keys = Ranges.default()
+      .groups()
+      .map((g) => `${g.prefix}-${g.group}`);
+    assert.deepStrictEqual(keys, [...keys].sort());
+  });
+
   it("freezes Decoded objects against mutation", () => {
     const info = decode("9780141439518");
     assert.notStrictEqual(info, null);

@@ -2,6 +2,7 @@
 
 require_relative "bookland/version"
 require_relative "bookland/errors"
+require_relative "bookland/group"
 require_relative "bookland/ranges"
 require_relative "bookland/isbn"
 

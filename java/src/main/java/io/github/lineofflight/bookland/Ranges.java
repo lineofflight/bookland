@@ -22,7 +22,7 @@ import java.util.Optional;
 public final class Ranges {
   private record Rule(int low, int high, int length) {}
 
-  private record Group(String name, List<Rule> rules) {}
+  private record Entry(String name, List<Rule> rules) {}
 
   private record Parts(String group, String groupName, String registrant, String publication) {
     static final Parts UNASSIGNED = new Parts(null, null, null, null);
@@ -47,14 +47,14 @@ public final class Ranges {
   private final String serial;
   private final String date;
   private final Map<String, List<Rule>> prefixes;
-  private final Map<String, Group> groups;
+  private final Map<String, Entry> groups;
 
   private Ranges(
       String source,
       String serial,
       String date,
       Map<String, List<Rule>> prefixes,
-      Map<String, Group> groups) {
+      Map<String, Entry> groups) {
     this.source = source;
     this.serial = serial;
     this.date = date;
@@ -82,7 +82,7 @@ public final class Ranges {
     Map<String, Object> root = object(Json.parse(json), "root");
     Map<String, List<Rule>> prefixes = new HashMap<>();
     object(root.get("prefixes"), "'prefixes'").forEach((k, v) -> prefixes.put(k, rules(v)));
-    Map<String, Group> groups = new HashMap<>();
+    Map<String, Entry> groups = new HashMap<>();
     object(root.get("groups"), "'groups'")
         .forEach(
             (k, v) -> {
@@ -91,7 +91,7 @@ public final class Ranges {
                 throw invalid("group '" + k + "' is missing a 'name' string");
               }
               Object ranges = group.get("ranges");
-              groups.put(k, new Group(name, ranges == null ? List.of() : rules(ranges)));
+              groups.put(k, new Entry(name, ranges == null ? List.of() : rules(ranges)));
             });
     if (prefixes.isEmpty() || groups.isEmpty()) {
       throw invalid("'prefixes' and 'groups' must not be empty");
@@ -137,6 +137,23 @@ public final class Ranges {
    */
   public String date() {
     return date;
+  }
+
+  /**
+   * Returns the registration groups in this snapshot, sorted by prefix and then by group as
+   * strings, so {@code 979-10} comes before {@code 979-8}.
+   *
+   * @return an immutable list of registration groups
+   */
+  public List<Group> groups() {
+    return groups.entrySet().stream()
+        .sorted(Map.Entry.comparingByKey())
+        .map(
+            e -> {
+              String[] parts = e.getKey().split("-", 2);
+              return new Group(parts[0], parts.length > 1 ? parts[1] : "", e.getValue().name());
+            })
+        .toList();
   }
 
   /**
@@ -212,7 +229,7 @@ public final class Ranges {
       return Parts.UNASSIGNED;
     }
     String group = match(prefixRules, first12.substring(3));
-    Group entry = group == null ? null : groups.get(first12.substring(0, 3) + "-" + group);
+    Entry entry = group == null ? null : groups.get(first12.substring(0, 3) + "-" + group);
     if (entry == null) {
       return Parts.UNASSIGNED;
     }

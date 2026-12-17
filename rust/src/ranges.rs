@@ -86,6 +86,17 @@ pub struct Decoded {
     pub language: Option<&'static str>,
 }
 
+/// Registration group in a range snapshot.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Group {
+    /// GS1 prefix (`"978"` or `"979"`).
+    pub prefix: String,
+    /// Registration group digits (such as `"0"` or `"627"`).
+    pub group: String,
+    /// International ISBN Agency name for the registration group.
+    pub name: String,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Rule {
     pub(crate) low: u32,
@@ -94,7 +105,7 @@ pub(crate) struct Rule {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Group {
+pub(crate) struct GroupEntry {
     pub(crate) name: Box<str>,
     pub(crate) rules: Box<[Rule]>,
 }
@@ -106,7 +117,7 @@ pub struct Ranges {
     serial: Box<str>,
     date: Box<str>,
     prefixes: BTreeMap<Box<str>, Box<[Rule]>>,
-    groups: BTreeMap<Box<str>, Group>,
+    groups: BTreeMap<Box<str>, GroupEntry>,
 }
 
 impl Ranges {
@@ -115,7 +126,7 @@ impl Ranges {
         serial: String,
         date: String,
         prefixes: BTreeMap<Box<str>, Box<[Rule]>>,
-        groups: BTreeMap<Box<str>, Group>,
+        groups: BTreeMap<Box<str>, GroupEntry>,
     ) -> Self {
         Self {
             source: source.into_boxed_str(),
@@ -161,6 +172,22 @@ impl Ranges {
     /// International ISBN Agency message date recorded in the range snapshot.
     pub fn date(&self) -> &str {
         &self.date
+    }
+
+    /// Registration groups in this snapshot, sorted by prefix and then by group
+    /// as strings, so `979-10` comes before `979-8`.
+    pub fn groups(&self) -> Vec<Group> {
+        self.groups
+            .iter()
+            .map(|(key, entry)| {
+                let (prefix, group) = key.split_once('-').unwrap_or((key, ""));
+                Group {
+                    prefix: prefix.to_string(),
+                    group: group.to_string(),
+                    name: entry.name.to_string(),
+                }
+            })
+            .collect()
     }
 
     /// Cleans `input` and separates an ISBN-13 or ISBN-10 into hyphenated

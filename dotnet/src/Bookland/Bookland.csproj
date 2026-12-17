@@ -10,7 +10,7 @@
     <Deterministic>true</Deterministic>
 
     <PackageId>Bookland</PackageId>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <Authors>Hakan Ensari</Authors>
     <Description>Immutable, offline ISBN-10 and ISBN-13 library</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>

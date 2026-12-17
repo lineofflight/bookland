@@ -2,6 +2,7 @@ using System;
 using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Text.Json;
 
@@ -17,9 +18,9 @@ public sealed class Ranges
     private static readonly int[] PowersOf10 = [1, 10, 100, 1_000, 10_000, 100_000, 1_000_000, 10_000_000];
 
     private readonly FrozenDictionary<string, Rule[]> _prefixes;
-    private readonly FrozenDictionary<string, Group> _groups;
+    private readonly FrozenDictionary<string, Entry> _groups;
 
-    private Ranges(string source, string serial, string date, FrozenDictionary<string, Rule[]> prefixes, FrozenDictionary<string, Group> groups)
+    private Ranges(string source, string serial, string date, FrozenDictionary<string, Rule[]> prefixes, FrozenDictionary<string, Entry> groups)
     {
         Source = source;
         Serial = serial;
@@ -79,7 +80,7 @@ public sealed class Ranges
                 prefixes[property.Name] = ParseRules(property.Value, property.Name);
             }
 
-            var groups = new Dictionary<string, Group>(StringComparer.Ordinal);
+            var groups = new Dictionary<string, Entry>(StringComparer.Ordinal);
             foreach (var property in rawGroups.EnumerateObject())
             {
                 RequireKey(property.Name, "group");
@@ -97,7 +98,7 @@ public sealed class Ranges
                 var rules = entry.TryGetProperty("ranges", out var rawRules) && rawRules.ValueKind != JsonValueKind.Null
                     ? ParseRules(rawRules, property.Name)
                     : [];
-                groups[property.Name] = new Group(name.GetString()!, rules);
+                groups[property.Name] = new Entry(name.GetString()!, rules);
             }
 
             return new Ranges(
@@ -114,6 +115,21 @@ public sealed class Ranges
     /// <returns>The range table.</returns>
     /// <exception cref="ArgumentException">The file is not valid <c>ranges.json</c>.</exception>
     public static Ranges FromFile(string path) => FromJson(File.ReadAllText(path, Encoding.UTF8));
+
+    /// <summary>
+    /// Lists the registration groups in this table, sorted by prefix and then by group as strings,
+    /// so <c>979-10</c> comes before <c>979-8</c>.
+    /// </summary>
+    /// <returns>The registration groups.</returns>
+    public IReadOnlyList<RegistrationGroup> Groups() =>
+        Array.AsReadOnly(_groups
+            .OrderBy(pair => pair.Key, StringComparer.Ordinal)
+            .Select(pair =>
+            {
+                var parts = pair.Key.Split('-', 2);
+                return new RegistrationGroup(parts[0], parts.Length > 1 ? parts[1] : string.Empty, pair.Value.Name);
+            })
+            .ToArray());
 
     /// <summary>
     /// Hyphenates an ISBN-10- or ISBN-13-shaped input using this table, without checking its check digit.
@@ -261,5 +277,5 @@ public sealed class Ranges
 
     private readonly record struct Rule(int Low, int High, int Length);
 
-    private sealed record Group(string Name, Rule[] Rules);
+    private sealed record Entry(string Name, Rule[] Rules);
 }

@@ -92,6 +92,19 @@ class RangesTest {
   }
 
   @Test
+  void groupsAreListedInOrder() {
+    assertEquals(
+        List.of(
+            new Group("978", "0", "Custom English"),
+            new Group("978", "99992", "Full Length Registrant")),
+        Ranges.fromJson(CUSTOM).groups());
+
+    List<String> keys =
+        Ranges.defaultRanges().groups().stream().map(g -> g.prefix() + "-" + g.group()).toList();
+    assertEquals(keys.stream().sorted().toList(), keys);
+  }
+
+  @Test
   void fromFile(@TempDir Path dir) throws IOException {
     Ranges embedded = Ranges.fromFile(Path.of("..", "ranges.json"));
     assertEquals(Ranges.defaultRanges().serial(), embedded.serial());
