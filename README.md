@@ -13,6 +13,7 @@ For live book metadata, edition records, and library catalogue lookups, see [isb
 - Parse any ISBN-10 or ISBN-13 to canonical ISBN-13, distinguishing non-ISBN inputs from mistyped check digits (`given`, `corrected`, `isbn13`).
 - Convert between ISBN-10 and `978` ISBN-13.
 - Hyphenate ISBN-10 and ISBN-13 values according to official International ISBN Agency registration group and registrant ranges.
+- List the registration groups in a range snapshot, with their Agency names.
 - Decode an ISBN into its prefix, registration group and Agency name, registrant, publication element, check digit, assignment status, and registration-group language (ISO 639-1).
 
 ## Packages
@@ -29,12 +30,6 @@ For live book metadata, edition records, and library catalogue lookups, see [isb
 | [C# / .NET](dotnet/README.md) | `dotnet/` | `Bookland` |
 | [PHP](php/README.md) | `php/` | `lineofflight/bookland` |
 
-## Versioning
-
-Each package versions independently using SemVer (`MAJOR.MINOR.PATCH`). `MAJOR` marks breaking API changes and `MINOR` backwards-compatible additions in that language package. `PATCH` covers bug fixes and International ISBN Agency range refreshes, which bump every released package automatically.
-
-Releases are tagged `<lang>/vX.Y.Z`, except PHP, which uses root `vX.Y.Z` tags. Ruby starts at `4.0.0`, PHP at `1.1.0`, and the others at `1.0.0`.
-
 ## Updating Ranges
 
 A nightly workflow fetches the Agency's range table, syncs it into every package, bumps `PATCH` versions, and publishes when ranges change. To run it locally:
@@ -45,4 +40,4 @@ A nightly workflow fetches the Agency's range table, syncs it into every package
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+[MIT](LICENSE)

@@ -68,6 +68,7 @@ end
 ranges = Bookland::Ranges.from_file("/path/to/ranges.json")
 ranges.serial
 ranges.date
+ranges.groups # => [#<data Bookland::Group prefix="978", group="0", name="English language">, ...]
 ranges.hyphenate("9780141439518")
 ranges.decode("9780141439518") # => Bookland::ISBN or nil
 Bookland.parse("9780141439518", ranges: ranges)
@@ -75,4 +76,4 @@ Bookland.parse("9780141439518", ranges: ranges)
 
 ## License
 
-MIT.
+[MIT](https://github.com/lineofflight/bookland/blob/main/LICENSE)

@@ -19,7 +19,8 @@ defmodule Bookland.ConformanceTest do
                    "to_10",
                    "hyphenate",
                    "decode",
-                   "language"
+                   "language",
+                   "groups"
                  ])
 
   test "covers every operation in spec/tests.json" do
@@ -153,6 +154,18 @@ defmodule Bookland.ConformanceTest do
     for %{"input" => input, "expected" => expected} <- @suite["language"] do
       assert Bookland.language(input) == expected,
              "language(#{inspect(input)}) != #{inspect(expected)}"
+    end
+  end
+
+  test "Ranges.groups/1 passes conformance suite" do
+    names =
+      Map.new(
+        Bookland.Ranges.groups(Bookland.Ranges.default()),
+        &{"#{&1.prefix}-#{&1.group}", &1.name}
+      )
+
+    for %{"input" => input, "expected" => expected} <- @suite["groups"] do
+      assert names[input] == expected, "groups #{inspect(input)} != #{inspect(expected)}"
     end
   end
 end

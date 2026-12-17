@@ -23,6 +23,7 @@ EXPECTED_SECTIONS = (
     "hyphenate",
     "decode",
     "language",
+    "groups",
 )
 
 
@@ -34,6 +35,13 @@ class ConformanceTests(unittest.TestCase):
                 self.assertTrue(
                     SUITE[section], f"expected non-empty cases for {section}"
                 )
+
+    def test_groups(self) -> None:
+        names = {f"{g.prefix}-{g.group}": g.name for g in Ranges.default().groups()}
+        for tc in SUITE["groups"]:
+            raw = tc["input"]
+            with self.subTest(input=raw):
+                self.assertEqual(tc["expected"], names.get(raw))
 
     def test_clean(self) -> None:
         for tc in SUITE["clean"]:

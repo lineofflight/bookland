@@ -12,14 +12,14 @@ Maven:
 <dependency>
   <groupId>io.github.lineofflight</groupId>
   <artifactId>bookland</artifactId>
-  <version>1.0.0</version>
+  <version>1.1.0</version>
 </dependency>
 ```
 
 Gradle:
 
 ```kotlin
-implementation("io.github.lineofflight:bookland:1.0.0")
+implementation("io.github.lineofflight:bookland:1.1.0")
 ```
 
 ## Usage
@@ -83,6 +83,7 @@ try {
 Ranges ranges = Ranges.fromFile(Path.of("/path/to/ranges.json"));
 ranges.serial();
 ranges.date();
+ranges.groups(); // [Group[prefix=978, group=0, name=English language], ...]
 ranges.hyphenate("9780141439518");
 ranges.decode("9780141439518");
 ```
@@ -91,4 +92,4 @@ ranges.decode("9780141439518");
 
 ## License
 
-MIT.
+[MIT](https://github.com/lineofflight/bookland/blob/main/LICENSE)

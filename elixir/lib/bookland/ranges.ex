@@ -104,7 +104,7 @@ defmodule Bookland.Ranges do
   `%Bookland.Ranges{}` structs without mutating `default/0`.
   """
 
-  alias Bookland.{ISBN, RangesError}
+  alias Bookland.{Group, ISBN, RangesError}
   alias Bookland.Ranges.Parser
 
   @ranges_path Path.expand("../../priv/ranges.json", __DIR__)
@@ -183,6 +183,18 @@ defmodule Bookland.Ranges do
   @spec from_file!(Path.t()) :: t()
   def from_file!(path) when is_binary(path) do
     path |> File.read!() |> from_json!()
+  end
+
+  @doc """
+  Lists the registration groups in `ranges` as `%Bookland.Group{}` structs, sorted by prefix
+  and then by group as strings, so `979-10` comes before `979-8`.
+  """
+  @spec groups(t()) :: [Group.t()]
+  def groups(%__MODULE__{groups: groups}) do
+    for {key, %{name: name}} <- Enum.sort(groups) do
+      [prefix | rest] = String.split(key, "-", parts: 2)
+      %Group{prefix: prefix, group: List.first(rest, ""), name: name}
+    end
   end
 
   @doc """

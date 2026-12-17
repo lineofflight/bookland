@@ -1,0 +1,13 @@
+module Bookland
+  class Group < Data
+    def self.new: (prefix: String, group: String, name: String) -> Group
+
+    def self.[]: (prefix: String, group: String, name: String) -> Group
+
+    def self.members: () -> Array[Symbol]
+
+    attr_reader prefix: String
+    attr_reader group: String
+    attr_reader name: String
+  end
+end

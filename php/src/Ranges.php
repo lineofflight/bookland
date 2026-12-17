@@ -130,6 +130,26 @@ final readonly class Ranges
         return $this->date;
     }
 
+    /**
+     * The registration groups, sorted by prefix and then by group as strings,
+     * so "979-10" comes before "979-8".
+     *
+     * @return list<Group>
+     */
+    public function groups(): array
+    {
+        $entries = $this->groups;
+        ksort($entries, SORT_STRING);
+
+        $groups = [];
+        foreach ($entries as $key => $entry) {
+            $parts = explode('-', (string) $key, 2);
+            $groups[] = new Group($parts[0], $parts[1] ?? '', $entry['name']);
+        }
+
+        return $groups;
+    }
+
     public function hyphenate(string $input): string
     {
         $cleaned = Bookland::clean($input);

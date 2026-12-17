@@ -6,6 +6,7 @@ namespace LineOfFlight\Bookland\Tests;
 
 use Error;
 use LineOfFlight\Bookland\Bookland;
+use LineOfFlight\Bookland\Group;
 use LineOfFlight\Bookland\BooklandException;
 use LineOfFlight\Bookland\InvalidCheckDigitException;
 use LineOfFlight\Bookland\InvalidIsbnException;
@@ -121,6 +122,22 @@ final class BooklandTest extends TestCase
         self::assertNotSame('', $r1->source());
         self::assertNotSame('', $r1->serial());
         self::assertNotSame('', $r1->date());
+    }
+
+    public function testGroupsAreListedInOrder(): void
+    {
+        self::assertEquals(
+            [new Group('978', '0', 'Custom English'), new Group('978', '699', 'Custom Group')],
+            Ranges::fromJson(self::CUSTOM_RANGES_JSON)->groups(),
+        );
+
+        $keys = array_map(
+            static fn(Group $group): string => $group->prefix . '-' . $group->group,
+            Ranges::default()->groups(),
+        );
+        $sorted = $keys;
+        sort($sorted, SORT_STRING);
+        self::assertSame($sorted, $keys);
     }
 
     public function testCustomRangesFromJsonAndFromFileDoNotMutateDefault(): void

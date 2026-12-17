@@ -11,4 +11,4 @@ export {
   valid10,
   valid13,
 } from "./isbn.js";
-export { type Decoded, decode, hyphenate, Ranges } from "./ranges.js";
+export { type Decoded, decode, type Group, hyphenate, Ranges } from "./ranges.js";

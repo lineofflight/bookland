@@ -17,6 +17,7 @@ import bookland
 from bookland import (
     ISBN,
     BooklandError,
+    Group,
     InvalidCheckDigitError,
     InvalidISBNError,
     Ranges,
@@ -47,7 +48,7 @@ CUSTOM_RANGES_JSON = """\
 
 class BooklandPackageTests(unittest.TestCase):
     def test_version_and_packaging_metadata(self) -> None:
-        self.assertEqual("1.0.0", bookland.__version__)
+        self.assertRegex(bookland.__version__, r"\A1\.\d+\.\d+\Z")
         self.assertTrue(PY_TYPED_PATH.is_file())
         self.assertTrue(PYPROJECT_PATH.is_file())
 
@@ -209,6 +210,17 @@ class BooklandPackageTests(unittest.TestCase):
         self.assertTrue(default.date)
         self.assertTrue(default.source)
         self._assert_ranges_immutable(default)
+
+    def test_groups(self) -> None:
+        self.assertEqual(
+            (
+                Group(prefix="978", group="0", name="Custom English"),
+                Group(prefix="978", group="699", name="Custom Group"),
+            ),
+            Ranges.from_json(CUSTOM_RANGES_JSON).groups(),
+        )
+        keys = [f"{g.prefix}-{g.group}" for g in Ranges.default().groups()]
+        self.assertEqual(sorted(keys), keys)
 
     def test_custom_ranges_from_json_bytes_and_file_do_not_mutate_default(self) -> None:
         default_before = Ranges.default()

@@ -24,6 +24,7 @@ type conformanceSuite struct {
 	Hyphenate    []stringCase `json:"hyphenate"`
 	Decode       []decodeCase `json:"decode"`
 	Language     []optStrCase `json:"language"`
+	Groups       []optStrCase `json:"groups"`
 }
 
 type stringCase struct {
@@ -100,7 +101,8 @@ func TestRootRangesAndConformanceSpec(t *testing.T) {
 	if len(suite.Clean) == 0 || len(suite.CheckDigit10) == 0 || len(suite.CheckDigit13) == 0 ||
 		len(suite.Valid10) == 0 || len(suite.Valid13) == 0 || len(suite.Valid) == 0 ||
 		len(suite.Parse) == 0 || len(suite.To13) == 0 || len(suite.To10) == 0 ||
-		len(suite.Hyphenate) == 0 || len(suite.Decode) == 0 || len(suite.Language) == 0 {
+		len(suite.Hyphenate) == 0 || len(suite.Decode) == 0 || len(suite.Language) == 0 ||
+		len(suite.Groups) == 0 {
 		t.Fatal("every section in spec/tests.json must be non-empty")
 	}
 
@@ -172,6 +174,15 @@ func TestRootRangesAndConformanceSpec(t *testing.T) {
 		got := refLanguage(tc.Input)
 		if !optEqual(got, tc.Expected) {
 			t.Errorf("language(%q) = %v; spec has %v", tc.Input, fmtOpt(got), fmtOpt(tc.Expected))
+		}
+	}
+	for _, tc := range suite.Groups {
+		var got *string
+		if g, ok := ranges.Groups[tc.Input]; ok {
+			got = strPtr(g.Name)
+		}
+		if !optEqual(got, tc.Expected) {
+			t.Errorf("groups(%q) = %v; spec has %v", tc.Input, fmtOpt(got), fmtOpt(tc.Expected))
 		}
 	}
 }

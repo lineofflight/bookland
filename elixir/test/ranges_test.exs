@@ -1,7 +1,7 @@
 defmodule Bookland.RangesTest do
   use ExUnit.Case, async: true
 
-  alias Bookland.{CheckDigitError, ISBN, InvalidISBNError, Ranges, RangesError}
+  alias Bookland.{CheckDigitError, Group, ISBN, InvalidISBNError, Ranges, RangesError}
 
   @custom_ranges_json """
   {
@@ -46,6 +46,16 @@ defmodule Bookland.RangesTest do
     assert d1.date != ""
     assert inspect(d1) =~ "Bookland.Ranges"
     refute inspect(d1) =~ "prefixes:"
+  end
+
+  test "groups/1 lists registration groups in order" do
+    assert Ranges.groups(Ranges.from_json!(@custom_ranges_json)) == [
+             %Group{prefix: "978", group: "0", name: "Custom English"},
+             %Group{prefix: "978", group: "99992", name: "Full Length Registrant"}
+           ]
+
+    keys = Enum.map(Ranges.groups(Ranges.default()), &"#{&1.prefix}-#{&1.group}")
+    assert keys == Enum.sort(keys)
   end
 
   test "from_json/1 and custom ranges do not mutate default/0" do

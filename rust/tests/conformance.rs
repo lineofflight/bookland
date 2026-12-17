@@ -235,6 +235,7 @@ fn conformance_suite() {
         "check_digit_13",
         "clean",
         "decode",
+        "groups",
         "hyphenate",
         "language",
         "parse",
@@ -439,5 +440,24 @@ fn conformance_suite() {
         let input = obj["input"].as_str();
         let expected = obj["expected"].as_opt_str();
         assert_eq!(language(input), expected, "language({input:?})");
+    }
+
+    // groups
+    let group_cases = suite["groups"].as_array();
+    assert!(!group_cases.is_empty());
+    let names: BTreeMap<String, String> = Ranges::default()
+        .groups()
+        .into_iter()
+        .map(|g| (format!("{}-{}", g.prefix, g.group), g.name))
+        .collect();
+    for tc in group_cases {
+        let obj = tc.as_object();
+        let input = obj["input"].as_str();
+        let expected = obj["expected"].as_opt_str();
+        assert_eq!(
+            names.get(input).map(String::as_str),
+            expected,
+            "groups {input:?}"
+        );
     }
 }

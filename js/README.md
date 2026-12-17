@@ -94,10 +94,11 @@ const ranges = Ranges.fromJSON(rangesJsonString);
 ranges.source;
 ranges.serial;
 ranges.date;
+ranges.groups(); // [{ prefix: "978", group: "0", name: "English language" }, ...]
 ranges.hyphenate("9780141439518");
 ranges.decode("9780141439518");
 ```
 
 ## License
 
-MIT.
+[MIT](https://github.com/lineofflight/bookland/blob/main/LICENSE)

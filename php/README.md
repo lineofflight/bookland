@@ -87,6 +87,7 @@ $ranges = Ranges::fromFile('/path/to/ranges.json');
 $ranges->source();
 $ranges->serial();
 $ranges->date();
+$ranges->groups(); // list<Group>, each with prefix, group and name
 $ranges->hyphenate('9780141439518');
 $ranges->decode('9780141439518'); // ?Isbn
 Bookland::decode('9780141439518', $ranges);
@@ -94,4 +95,4 @@ Bookland::decode('9780141439518', $ranges);
 
 ## License
 
-MIT.
+[MIT](https://github.com/lineofflight/bookland/blob/main/LICENSE)

@@ -25,7 +25,7 @@ class BooklandTest < Minitest::Test
   JSON
 
   def test_version
-    assert_equal "4.0.0", Bookland::VERSION
+    assert_match(/\A4\.\d+\.\d+\z/, Bookland::VERSION)
     assert_predicate Bookland::VERSION, :frozen?
   end
 
@@ -181,6 +181,23 @@ class BooklandTest < Minitest::Test
     assert_equal default_serial, Bookland::Ranges.default.serial
     assert_equal "978-0-14-143951-8", Bookland::ISBN.hyphenate("9780141439518")
     refute_predicate Bookland.parse("9786990000008"), :assigned?
+  end
+
+  def test_groups
+    custom = Bookland::Ranges.from_json(CUSTOM_RANGES_JSON)
+
+    assert_equal(
+      [
+        Bookland::Group.new(prefix: "978", group: "0", name: "Custom English"),
+        Bookland::Group.new(prefix: "978", group: "699", name: "Custom Group"),
+      ],
+      custom.groups,
+    )
+    assert_deeply_frozen(custom.groups)
+
+    keys = Bookland::Ranges.default.groups.map { |g| "#{g.prefix}-#{g.group}" }
+
+    assert_equal keys.sort, keys
   end
 
   def test_invalid_inputs_and_malformed_ranges

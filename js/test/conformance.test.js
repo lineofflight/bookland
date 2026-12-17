@@ -57,7 +57,8 @@ import {
  *   to_10: NullableStringCase[],
  *   hyphenate: StringCase[],
  *   decode: DecodeCase[],
- *   language: NullableStringCase[]
+ *   language: NullableStringCase[],
+ *   groups: NullableStringCase[]
  * }} ConformanceSuite
  */
 
@@ -78,6 +79,7 @@ const EXPECTED_SECTIONS = [
   "hyphenate",
   "decode",
   "language",
+  "groups",
 ];
 
 describe("spec/tests.json conformance suite", () => {
@@ -225,6 +227,17 @@ describe("spec/tests.json conformance suite", () => {
   it("passes language", () => {
     for (const tc of SUITE.language) {
       assert.strictEqual(language(tc.input), tc.expected, `language(${JSON.stringify(tc.input)})`);
+    }
+  });
+
+  it("groups", () => {
+    const names = new Map(
+      Ranges.default()
+        .groups()
+        .map((g) => [`${g.prefix}-${g.group}`, g.name]),
+    );
+    for (const { input, expected } of SUITE.groups) {
+      assert.equal(names.get(input) ?? null, expected, `groups ${input}`);
     }
   });
 });

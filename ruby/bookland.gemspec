@@ -17,6 +17,7 @@ Gem::Specification.new do |spec|
   spec.metadata = {
     "homepage_uri" => spec.homepage,
     "source_code_uri" => "https://github.com/lineofflight/bookland/tree/main/ruby",
+    "changelog_uri" => "https://github.com/lineofflight/bookland/blob/main/CHANGELOG.md",
     "rubygems_mfa_required" => "true"
   }
 

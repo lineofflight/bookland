@@ -34,7 +34,14 @@ interface Rule {
   readonly length: number;
 }
 
-interface Group {
+/** A registration group in a range snapshot, such as "979", "8" and "United States". */
+export interface Group {
+  readonly prefix: string;
+  readonly group: string;
+  readonly name: string;
+}
+
+interface GroupEntry {
   readonly name: string;
   readonly rules: readonly Rule[];
 }
@@ -125,7 +132,7 @@ export class Ranges {
   readonly #serial: string;
   readonly #date: string;
   readonly #prefixes: ReadonlyMap<string, readonly Rule[]>;
-  readonly #groups: ReadonlyMap<string, Group>;
+  readonly #groups: ReadonlyMap<string, GroupEntry>;
 
   private constructor(
     token: symbol,
@@ -133,7 +140,7 @@ export class Ranges {
     serial: string,
     date: string,
     prefixes: ReadonlyMap<string, readonly Rule[]>,
-    groups: ReadonlyMap<string, Group>,
+    groups: ReadonlyMap<string, GroupEntry>,
   ) {
     if (token !== INTERNAL_TOKEN) {
       throw new TypeError("Use Ranges.default() or Ranges.fromJSON() to construct Ranges");
@@ -218,7 +225,7 @@ export class Ranges {
       prefixes.set(key, parseRules(rules, key));
     }
 
-    const groups = new Map<string, Group>();
+    const groups = new Map<string, GroupEntry>();
     for (const [key, entry] of Object.entries(rawGroups)) {
       if (key.length === 0 || !isPlainObject(entry)) {
         throw new BooklandError(`Group "${key}" must be an object`);
@@ -235,6 +242,16 @@ export class Ranges {
     }
 
     return new Ranges(INTERNAL_TOKEN, source, serial, date, prefixes, groups);
+  }
+
+  /** The registration groups, sorted by prefix and then by group as strings. */
+  groups(): readonly Group[] {
+    const groups = [...this.#groups].map(([key, { name }]) => {
+      const [prefix = "", group = ""] = key.split("-", 2);
+      return { key, value: Object.freeze({ prefix, group, name }) };
+    });
+    groups.sort((a, b) => (a.key < b.key ? -1 : 1));
+    return Object.freeze(groups.map(({ value }) => value));
   }
 
   hyphenate(input: string): string {

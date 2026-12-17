@@ -64,6 +64,7 @@ Operations covered by `spec/tests.json`:
 - `hyphenate(input) -> string`: cleans `input` and splits an ISBN-13-shaped or ISBN-10-shaped code into hyphen-separated parts using `ranges.json` (`978-0-14-143951-8` or `0-14-143951-3`); returns the cleaned input unhyphenated when the group or registrant range is unassigned or the input is not ISBN-shaped (does not check the check digit).
 - `decode(input) -> Decoded | null`: parses `input` via `parse` (accepting valid ISBN-10 or ISBN-13, rejecting `not_isbn` and `check_digit` errors) and decodes the canonical ISBN-13 against `ranges.json` into `isbn13`, `isbn10` (absent for `979`), `hyphenated` (plain `isbn13` when unassigned), `prefix` (`"978"` or `"979"`), `group` (such as `"0"` or `"627"`, absent when group is unassigned), `group_name` (such as `"English language"`, absent when group is unassigned), `registrant` (such as `"14"`, absent when registrant is unassigned), `publication` (such as `"143951"`, absent when registrant is unassigned), `check_digit` (13th character), `assigned` (`true` only when both group and registrant ranges match leaving at least one publication digit), and `language` (ISO 639-1 code or absent).
 - `language(input) -> string | null`: cleans `input` and, if ISBN-10-shaped or ISBN-13-shaped (converted to `978` + first 9 digits for ISBN-10, without checking the check digit), matches the longest prefix (length 6 down to 4) in the single-language registration group table below, returning the two-letter ISO 639-1 code or absent.
+- `groups(input) -> string | null`: looks up `input`, a `<prefix>-<group>` such as `979-8`, in the registration groups that the default snapshot lists and returns the group's Agency name, or absent when it isn't listed. Each listing is sorted by prefix and then by group as strings.
 
 Single-language registration group prefixes (on the 13-digit form):
 
@@ -101,5 +102,6 @@ Release tags are `<lang>/vX.Y.Z` (`go`, `ruby`, `python`, `js`, `rust`, `elixir`
 
 ## Conventions
 
+- Changelog: add user-facing changes to `CHANGELOG.md` under `Unreleased`, and date the entry on release. Range refreshes aren't listed.
 - Commits: imperative mood, ~50-character subject line, no trailing period, no co-author lines.
 - Prose and docs: concise, no emojis, no em dashes, no hard-wrapped Markdown lines.

@@ -8,15 +8,15 @@ module Bookland
     # @rbs @date: String
     # @rbs @source: String
     # @rbs @prefixes: Hash[String, Array[Rule]]
-    # @rbs @groups: Hash[String, Group]
+    # @rbs @groups: Hash[String, GroupEntry]
 
     # @rbs skip
     Rule = Data.define(:low, :high, :length)
     private_constant :Rule
 
     # @rbs skip
-    Group = Data.define(:name, :ranges)
-    private_constant :Group
+    GroupEntry = Data.define(:name, :ranges)
+    private_constant :GroupEntry
 
     DEFAULT_PATH = File.expand_path("data/ranges.json", __dir__) #: String
     private_constant :DEFAULT_PATH
@@ -67,7 +67,7 @@ module Bookland
       end
       prefixes.freeze
 
-      groups = {} #: Hash[String, Group]
+      groups = {} #: Hash[String, GroupEntry]
       raw_groups.each do |key, entry|
         raise ArgumentError, "group key must be a non-empty String" unless key.is_a?(String) && !key.empty?
         raise ArgumentError, "group #{key} must be an object" unless entry.is_a?(Hash)
@@ -80,7 +80,7 @@ module Bookland
         else
           [] #: Array[untyped]
         end
-        groups[-key] = Group.new(name: -name, ranges: parse_rules(raw_rules, key))
+        groups[-key] = GroupEntry.new(name: -name, ranges: parse_rules(raw_rules, key))
       end
       groups.freeze
 
@@ -122,7 +122,7 @@ module Bookland
     # @rbs serial: String
     # @rbs date: String
     # @rbs prefixes: Hash[String, Array[Rule]]
-    # @rbs groups: Hash[String, Group]
+    # @rbs groups: Hash[String, GroupEntry]
     # @rbs return: void
     def initialize(source:, serial:, date:, prefixes:, groups:)
       @source = source
@@ -131,6 +131,16 @@ module Bookland
       @prefixes = prefixes
       @groups = groups
       freeze
+    end
+
+    # The registration groups in this snapshot, sorted by prefix and then by
+    # group as strings, so "979-10" comes before "979-8".
+    #: () -> Array[Group]
+    def groups
+      @groups.sort.map do |key, entry|
+        prefix, group = key.split("-", 2) #: [String, String]
+        Group.new(prefix: -prefix, group: -group, name: entry.name)
+      end.freeze
     end
 
     #: (String input) -> String
@@ -170,7 +180,7 @@ module Bookland
         @serial == other.serial &&
         @date == other.date &&
         @prefixes == other.send(:prefixes) &&
-        @groups == other.send(:groups)
+        @groups == other.send(:group_entries)
     end
     alias eql? ==
 
@@ -187,7 +197,11 @@ module Bookland
     private
 
     attr_reader :prefixes #: Hash[String, Array[Rule]]
-    attr_reader :groups #: Hash[String, Group]
+
+    #: () -> Hash[String, GroupEntry]
+    def group_entries
+      @groups
+    end
 
     #: (String isbn13) -> ISBN
     def decode_canonical(isbn13)

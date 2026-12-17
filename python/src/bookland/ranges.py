@@ -40,9 +40,18 @@ class _Rule:
 
 
 @dataclass(frozen=True, slots=True)
-class _Group:
+class _GroupEntry:
     name: str
     ranges: tuple[_Rule, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class Group:
+    """A registration group in a range snapshot, such as 979, 8 and United States."""
+
+    prefix: str
+    group: str
+    name: str
 
 
 _default_ranges: Ranges | None = None
@@ -102,7 +111,7 @@ class Ranges:
     _serial: str
     _date: str
     _prefixes: Mapping[str, tuple[_Rule, ...]]
-    _groups: Mapping[str, _Group]
+    _groups: Mapping[str, _GroupEntry]
     _hash: int
 
     def __init__(self) -> None:
@@ -117,7 +126,7 @@ class Ranges:
         serial: str,
         date: str,
         prefixes: dict[str, tuple[_Rule, ...]],
-        groups: dict[str, _Group],
+        groups: dict[str, _GroupEntry],
     ) -> Ranges:
         instance = object.__new__(cls)
         frozen_prefixes = MappingProxyType(dict(prefixes))
@@ -193,7 +202,7 @@ class Ranges:
                 raise ValueError(msg)
             prefixes[key] = _parse_rules(rules, key)
 
-        groups: dict[str, _Group] = {}
+        groups: dict[str, _GroupEntry] = {}
         for key, entry in raw_groups.items():
             if type(key) is not str or not key:
                 msg = "group key must be a non-empty string"
@@ -207,7 +216,7 @@ class Ranges:
                 raise ValueError(msg)
             raw_rules = entry.get("ranges")
             rule_list = [] if raw_rules is None else raw_rules
-            groups[key] = _Group(name=name, ranges=_parse_rules(rule_list, key))
+            groups[key] = _GroupEntry(name=name, ranges=_parse_rules(rule_list, key))
 
         return cls._create(
             source=source,
@@ -233,6 +242,16 @@ class Ranges:
     @property
     def date(self) -> str:
         return self._date
+
+    def groups(self) -> tuple[Group, ...]:
+        """Return the registration groups, sorted by prefix and then by group as strings."""
+        groups: list[Group] = []
+        for key in sorted(self._groups):
+            prefix, _, group = key.partition("-")
+            groups.append(
+                Group(prefix=prefix, group=group, name=self._groups[key].name)
+            )
+        return tuple(groups)
 
     def hyphenate(self, s: str) -> str:
         """Clean s and hyphenate ISBN-10 or ISBN-13 strings against this range table."""

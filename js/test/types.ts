@@ -6,6 +6,7 @@ import {
   clean,
   type Decoded,
   decode,
+  type Group,
   hyphenate,
   InvalidISBNError,
   language,
@@ -42,6 +43,7 @@ export function verifyCompileTimeTypes(): void {
   const ranges: Ranges = Ranges.default();
   const fromStr: Ranges = Ranges.fromJSON("{}");
   const fromBytes: Ranges = Ranges.fromJSON(new Uint8Array());
+  const groups: readonly Group[] = ranges.groups();
   // @ts-expect-error Ranges constructor is private
   new Ranges();
   // @ts-expect-error Ranges metadata is readonly
@@ -66,6 +68,7 @@ export function verifyCompileTimeTypes(): void {
     lang,
     fromStr,
     fromBytes,
+    groups,
     baseErr,
   ];
 }

@@ -421,5 +421,14 @@
     {"input": "5012345678900", "expected": null},
     {"input": "incorruptible", "expected": null},
     {"input": "", "expected": null}
+  ],
+  "groups": [
+    {"input": "978-0", "expected": "English language"},
+    {"input": "978-4", "expected": "Japan"},
+    {"input": "978-600", "expected": "Iran"},
+    {"input": "979-10", "expected": "France"},
+    {"input": "979-8", "expected": "United States"},
+    {"input": "978-645", "expected": null},
+    {"input": "977-0", "expected": null}
   ]
 }
