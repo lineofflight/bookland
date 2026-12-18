@@ -18,7 +18,7 @@ from .isbn import (
 )
 from .ranges import Group, Ranges
 
-__version__ = "1.1.0"
+__version__ = "1.1.1"
 
 __all__ = [
     "ISBN",

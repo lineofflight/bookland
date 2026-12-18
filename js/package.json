@@ -1,6 +1,6 @@
 {
   "name": "@lineofflight/bookland",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Immutable, offline ISBN-10 and ISBN-13 library",
   "license": "MIT",
   "author": "Hakan Ensari <hakanensari@gmail.com>",
