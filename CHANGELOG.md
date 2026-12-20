@@ -2,7 +2,7 @@
 
 Each package versions independently using SemVer (`MAJOR.MINOR.PATCH`). `MAJOR` marks breaking API changes and `MINOR` backwards-compatible additions in that language package. `PATCH` covers bug fixes and International ISBN Agency range refreshes, which bump every released package automatically and aren't listed here.
 
-## Unreleased
+## 2026-12-21
 
 Go, Python, JavaScript, Rust, Elixir, Java, and .NET 2.0.0, PHP 4.0.0, and Ruby 5.0.0.
 
