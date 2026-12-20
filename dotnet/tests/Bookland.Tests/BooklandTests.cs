@@ -53,7 +53,6 @@ public class BooklandTests
         Assert.Equal("14", isbn.Registrant);
         Assert.Equal("143951", isbn.Publication);
         Assert.Equal("8", isbn.CheckDigit);
-        Assert.True(isbn.Assigned);
         Assert.Equal("en", isbn.Language);
     }
 

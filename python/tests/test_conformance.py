@@ -192,7 +192,6 @@ class ConformanceTests(unittest.TestCase):
                     self.assertEqual(expected["registrant"], decoded.registrant)
                     self.assertEqual(expected["publication"], decoded.publication)
                     self.assertEqual(expected["check_digit"], decoded.check_digit)
-                    self.assertIs(expected["assigned"], decoded.assigned)
                     self.assertEqual(expected["language"], decoded.language)
 
     def test_language(self) -> None:

@@ -63,7 +63,6 @@ class BooklandTest < Minitest::Test
 
     unassigned = a.with(registrant: nil, publication: nil)
 
-    refute_predicate unassigned, :assigned?
     assert_equal "9780141439518", unassigned.to_s(hyphenated: true)
     assert_equal "0141439513", unassigned.to_10(hyphenated: true)
   end
@@ -152,7 +151,6 @@ class BooklandTest < Minitest::Test
 
     parsed_custom = Bookland.parse("9786990000008", ranges: custom)
 
-    assert_predicate parsed_custom, :assigned?
     assert_equal "699", parsed_custom.group
     assert_equal "Custom Group", parsed_custom.group_name
     assert_equal "00", parsed_custom.registrant

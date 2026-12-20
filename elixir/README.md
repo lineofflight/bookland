@@ -34,7 +34,6 @@ Bookland.decode("ISBN 978-0-14-143951-8")
 #   registrant: "14",
 #   publication: "143951",
 #   check_digit: "8",
-#   assigned: true,
 #   language: "en"
 # }
 ```

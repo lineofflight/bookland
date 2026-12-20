@@ -349,7 +349,6 @@ defmodule Bookland.Ranges do
       registrant: registrant,
       publication: publication,
       check_digit: check_digit,
-      assigned: true,
       language: Bookland.language(isbn13)
     }
   end

@@ -33,7 +33,6 @@ assert_eq!(info.group_name.as_deref(), Some("English language"));
 assert_eq!(info.registrant.as_deref(), Some("14"));
 assert_eq!(info.publication.as_deref(), Some("143951"));
 assert_eq!(info.check_digit, "8");
-assert!(info.assigned);
 assert_eq!(info.language, Some("en"));
 ```
 
@@ -53,7 +52,7 @@ assert!(valid_check_digit("9790006500017"));
 
 A number is valid only when it has the right check digit and falls in a range the International ISBN Agency has assigned. Unassigned numbers, such as `979-0` ISMNs for printed music, are not ISBNs. Validity therefore depends on the range snapshot: a number in a newly assigned range is invalid until you update the crate or load a fresher `ranges.json`. `valid_check_digit` checks shape and check digit alone.
 
-`parse`, `to_13`, `to_10`, and `decode` follow the same rule, so a decoded ISBN is always assigned.
+`parse`, `to_13`, `to_10`, and `decode` follow the same rule.
 
 ### Check Digits and Cleaning
 

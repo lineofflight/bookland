@@ -111,11 +111,11 @@ class BooklandPackageTests(unittest.TestCase):
         with self.assertRaises((FrozenInstanceError, TypeError, AttributeError)):
             a_any.extra = "nope"
 
-        unassigned = replace(a, registrant=None, publication=None)
-        self.assertFalse(unassigned.assigned)
-        self.assertEqual("9780141439518", unassigned.hyphenated)
-        self.assertEqual("9780141439518", unassigned.format(hyphenated=True))
-        self.assertEqual("0141439513", unassigned.to_10(hyphenated=True))
+        self.assertFalse(hasattr(a, "assigned"))
+        hand_built = replace(a, registrant=None, publication=None)
+        self.assertEqual("9780141439518", hand_built.hyphenated)
+        self.assertEqual("9780141439518", hand_built.format(hyphenated=True))
+        self.assertEqual("0141439513", hand_built.to_10(hyphenated=True))
 
     def test_isbn_formatting_and_to_10(self) -> None:
         isbn = bookland.parse("0-8044-2957-x")
@@ -248,7 +248,6 @@ class BooklandPackageTests(unittest.TestCase):
         )
 
         parsed_custom = bookland.parse("9786990000008", ranges=custom_str)
-        self.assertTrue(parsed_custom.assigned)
         self.assertEqual("699", parsed_custom.group)
         self.assertEqual("Custom Group", parsed_custom.group_name)
         self.assertEqual("00", parsed_custom.registrant)
@@ -285,7 +284,7 @@ class BooklandPackageTests(unittest.TestCase):
         self.assertTrue(bookland.valid_10(german10))
         self.assertEqual(german13, bookland.to_13(german10))
         self.assertEqual(german10, bookland.to_10(german13))
-        self.assertTrue(bookland.parse(german13).assigned)
+        self.assertEqual("978-3-16-148410-0", bookland.parse(german13).hyphenated)
 
         for given in (german13, german10):
             with self.subTest(given=given):
@@ -323,7 +322,6 @@ class BooklandPackageTests(unittest.TestCase):
                 self.assertEqual(english10, ranges.to_10(english13))
                 parsed = ranges.parse(english10)
                 self.assertEqual(english13, parsed.isbn13)
-                self.assertTrue(parsed.assigned)
                 self.assertEqual(parsed, ranges.decode(english13))
                 with self.assertRaises(InvalidCheckDigitError) as ctx:
                     ranges.parse("9780141439510")

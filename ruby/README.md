@@ -27,11 +27,10 @@ isbn.group_name              # => "English language"
 isbn.registrant              # => "14"
 isbn.publication             # => "143951"
 isbn.check_digit             # => "8"
-isbn.assigned?               # => true
 isbn.language                # => "en"
 ```
 
-`Bookland::ISBN` is an immutable `Data.define` value object. Both ISBN-10 and ISBN-13 inputs normalize to canonical 13-digit ISBN-13 values on parse (`to_10` returns `nil` for `979` prefixes). `assigned?` is always true for a parsed ISBN.
+`Bookland::ISBN` is an immutable `Data.define` value object. Both ISBN-10 and ISBN-13 inputs normalize to canonical 13-digit ISBN-13 values on parse (`to_10` returns `nil` for `979` prefixes).
 
 ### Validation and Helpers
 

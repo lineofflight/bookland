@@ -40,6 +40,8 @@ export function verifyCompileTimeTypes(): void {
     const prefix: "978" | "979" = info.prefix;
     // @ts-expect-error Decoded fields are readonly
     info.isbn13 = "9780000000002";
+    // @ts-expect-error Decoded has no assigned flag
+    void info.assigned;
     void prefix;
   }
 

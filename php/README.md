@@ -32,7 +32,6 @@ $isbn->groupName;                // "English language"
 $isbn->registrant;               // "14"
 $isbn->publication;              // "143951"
 $isbn->checkDigit;               // "8"
-$isbn->assigned;                 // true
 $isbn->language;                 // "en"
 (string) $isbn;                  // "9780141439518"
 $isbn->to10(hyphenated: true);   // "0-14-143951-3"
@@ -41,7 +40,7 @@ $parsed = Isbn::parse('979-10-375-0000-7');
 $parsed->isbn10;                 // null
 ```
 
-`Isbn` is a `final readonly` value object implementing `Stringable`. Both ISBN-10 and ISBN-13 inputs normalize to canonical 13-digit ISBN-13 values (`isbn10` and `to10()` return `null` for `979` prefixes). Only an ISBN in an assigned range decodes, so `assigned` is always `true` on a decoded `Isbn`.
+`Isbn` is a `final readonly` value object implementing `Stringable`. Both ISBN-10 and ISBN-13 inputs normalize to canonical 13-digit ISBN-13 values (`isbn10` and `to10()` return `null` for `979` prefixes).
 
 ### Validation and Helpers
 

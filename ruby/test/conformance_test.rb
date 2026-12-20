@@ -232,7 +232,6 @@ class ConformanceTest < Minitest::Test
     assert_opt_equal expected.fetch("registrant"), isbn.registrant, "#{input}: registrant"
     assert_opt_equal expected.fetch("publication"), isbn.publication, "#{input}: publication"
     assert_equal expected.fetch("check_digit"), isbn.check_digit, "#{input}: check_digit"
-    assert_equal expected.fetch("assigned"), isbn.assigned?, "#{input}: assigned?"
     assert_opt_equal expected.fetch("language"), isbn.language, "#{input}: language"
   end
 

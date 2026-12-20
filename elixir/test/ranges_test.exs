@@ -76,8 +76,7 @@ defmodule Bookland.RangesTest do
              group_name: "Custom English",
              registrant: "1414",
              publication: "3951",
-             hyphenated: "978-0-1414-3951-8",
-             assigned: true
+             hyphenated: "978-0-1414-3951-8"
            } = Bookland.decode("9780141439518", custom)
 
     assert Ranges.decode(custom, "9780141439518") == Bookland.decode("9780141439518", custom)
@@ -85,8 +84,7 @@ defmodule Bookland.RangesTest do
     assert %ISBN{
              group_name: "English language",
              registrant: "14",
-             publication: "143951",
-             assigned: true
+             publication: "143951"
            } = Bookland.decode("9780141439518")
 
     # Prefix rule matches digit "3", but "978-3" is absent from custom groups.
@@ -112,7 +110,7 @@ defmodule Bookland.RangesTest do
     assert Bookland.valid_10?(german10)
     assert Bookland.parse(german13) == {:ok, german13}
     assert Bookland.to_10(german13) == german10
-    assert %ISBN{assigned: true} = Bookland.decode(german13)
+    assert %ISBN{isbn13: ^german13, group: "3"} = Bookland.decode(german13)
 
     refute Ranges.valid?(custom, german13)
     refute Ranges.valid?(custom, german10)

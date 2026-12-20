@@ -2,11 +2,11 @@ defmodule Bookland.ISBN do
   @moduledoc """
   Immutable structural segments and metadata decoded from a valid ISBN.
 
-  `assigned` is always `true`, since only an ISBN in an assigned range decodes. `isbn10` is
-  `nil` for `979` ISBNs and `language` is `nil` for multilingual registration groups.
+  `isbn10` is `nil` for `979` ISBNs and `language` is `nil` for multilingual registration
+  groups.
   """
 
-  @enforce_keys [:isbn13, :hyphenated, :prefix, :check_digit, :assigned]
+  @enforce_keys [:isbn13, :hyphenated, :prefix, :check_digit]
   defstruct [
     :isbn13,
     :isbn10,
@@ -17,8 +17,7 @@ defmodule Bookland.ISBN do
     :registrant,
     :publication,
     :check_digit,
-    :language,
-    assigned: false
+    :language
   ]
 
   @type t :: %__MODULE__{
@@ -31,7 +30,6 @@ defmodule Bookland.ISBN do
           registrant: String.t() | nil,
           publication: String.t() | nil,
           check_digit: String.t(),
-          assigned: boolean(),
           language: String.t() | nil
         }
 

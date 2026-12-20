@@ -45,11 +45,10 @@ info.groupName();    // "English language"
 info.registrant();   // "14"
 info.publication();  // "143951"
 info.checkDigit();   // "8"
-info.assigned();     // true
 info.language();     // "en"
 ```
 
-`Isbn` is a record. `isbn10` and `language` are `null` when absent, and `toString()` returns `isbn13`. Only an ISBN in an assigned range decodes, so `assigned()` is always `true`.
+`Isbn` is a record. `isbn10` and `language` are `null` when absent, and `toString()` returns `isbn13`.
 
 ### Validation
 

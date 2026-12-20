@@ -260,7 +260,6 @@
         "registrant": "14",
         "publication": "143951",
         "check_digit": "8",
-        "assigned": true,
         "language": "en"
       }
     },
@@ -276,7 +275,6 @@
         "registrant": "8044",
         "publication": "2957",
         "check_digit": "3",
-        "assigned": true,
         "language": "en"
       }
     },
@@ -292,7 +290,6 @@
         "registrant": "9500000",
         "publication": "0",
         "check_digit": "8",
-        "assigned": true,
         "language": "en"
       }
     },
@@ -308,7 +305,6 @@
         "registrant": "88645",
         "publication": "174",
         "check_digit": "0",
-        "assigned": true,
         "language": "en"
       }
     },
@@ -324,7 +320,6 @@
         "registrant": "375",
         "publication": "0000",
         "check_digit": "7",
-        "assigned": true,
         "language": "fr"
       }
     },
@@ -340,7 +335,6 @@
         "registrant": "00",
         "publication": "310101",
         "check_digit": "8",
-        "assigned": true,
         "language": "ja"
       }
     },
@@ -356,7 +350,6 @@
         "registrant": "291",
         "publication": "3572",
         "check_digit": "8",
-        "assigned": true,
         "language": null
       }
     },
@@ -372,7 +365,6 @@
         "registrant": "50",
         "publication": "00",
         "check_digit": "9",
-        "assigned": true,
         "language": null
       }
     },

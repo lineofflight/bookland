@@ -256,7 +256,7 @@ final readonly class Ranges
     }
 
     /**
-     * Decodes a valid ISBN, or returns null. A decoded ISBN is always assigned.
+     * Decodes a valid ISBN, or returns null.
      */
     public function decode(string $input): ?Isbn
     {
@@ -281,7 +281,6 @@ final readonly class Ranges
             registrant: $registrant,
             publication: $publication,
             checkDigit: $checkDigit,
-            assigned: true,
             language: Bookland::language($isbn13),
         );
     }

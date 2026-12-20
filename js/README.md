@@ -59,12 +59,11 @@ const info = decode("0-14-143951-3");
 //   registrant: "14",
 //   publication: "143951",
 //   checkDigit: "8",
-//   assigned: true,
 //   language: "en"
 // }
 ```
 
-`decode` returns a frozen `Decoded` object (`Object.freeze`) or `null` when the input is not a valid ISBN. `assigned` is always `true` for a decoded ISBN.
+`decode` returns a frozen `Decoded` object (`Object.freeze`) or `null` when the input is not a valid ISBN.
 
 ### Validation
 

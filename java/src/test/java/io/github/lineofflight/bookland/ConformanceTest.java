@@ -176,7 +176,6 @@ class ConformanceTest {
                       m.put("registrant", d.registrant());
                       m.put("publication", d.publication());
                       m.put("check_digit", d.checkDigit());
-                      m.put("assigned", d.assigned());
                       m.put("language", d.language());
                       return (Object) m;
                     })

@@ -450,7 +450,6 @@ fn conformance_suite() {
                     exp["publication"].as_opt_str()
                 );
                 assert_eq!(actual.check_digit, exp["check_digit"].as_str());
-                assert_eq!(actual.assigned, exp["assigned"].as_bool());
                 assert_eq!(actual.language, exp["language"].as_opt_str());
 
                 let _: Decoded = actual;

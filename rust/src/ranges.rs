@@ -62,8 +62,8 @@ impl Error for RangesError {
 
 /// Structural segments and metadata decoded from a valid ISBN.
 ///
-/// Only an ISBN in an assigned range decodes, so `assigned` is always `true`
-/// and `group`, `group_name`, `registrant`, and `publication` are always `Some`.
+/// Only an ISBN in an assigned range decodes, so `group`, `group_name`,
+/// `registrant`, and `publication` are always `Some`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Decoded {
     /// Canonical 13-digit ISBN-13.
@@ -84,9 +84,6 @@ pub struct Decoded {
     pub publication: Option<String>,
     /// Final check-digit character of `isbn13`.
     pub check_digit: String,
-    /// Whether the group and registrant ranges match with at least one
-    /// publication digit. Always `true` for a decoded ISBN.
-    pub assigned: bool,
     /// Two-letter ISO 639-1 code for single-language registration groups, or `None`.
     pub language: Option<&'static str>,
 }
@@ -348,7 +345,6 @@ impl Ranges {
             registrant: Some(registrant.to_string()),
             publication: Some(publication.to_string()),
             check_digit: check_digit.to_string(),
-            assigned: true,
             language: language(&isbn13),
             isbn13,
         })

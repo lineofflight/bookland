@@ -73,7 +73,6 @@ class RangesTest {
     assertEquals("Custom English", decoded.groupName());
     assertEquals("1414", decoded.registrant());
     assertEquals("3951", decoded.publication());
-    assertTrue(decoded.assigned());
     assertEquals("14", Bookland.decode("9780141439518").orElseThrow().registrant());
 
     // The prefix rule matches group 3, but the custom groups lack 978-3.

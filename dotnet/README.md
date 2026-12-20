@@ -28,11 +28,10 @@ isbn.GroupName;                   // "English language"
 isbn.Registrant;                  // "14"
 isbn.Publication;                 // "143951"
 isbn.CheckDigit;                  // "8"
-isbn.Assigned;                    // true
 isbn.Language;                    // "en"
 ```
 
-`Isbn` is an immutable `sealed record`. Both ISBN-10 and ISBN-13 inputs normalize to canonical 13-digit ISBN-13 values on parse (`Isbn10` and `To10` return `null` for `979` prefixes). Only a number in an assigned range parses, so `Assigned` is always `true`.
+`Isbn` is an immutable `sealed record`. Both ISBN-10 and ISBN-13 inputs normalize to canonical 13-digit ISBN-13 values on parse (`Isbn10` and `To10` return `null` for `979` prefixes).
 
 ### Validation and Helpers
 

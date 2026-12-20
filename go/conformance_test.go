@@ -61,7 +61,6 @@ type decodedSpec struct {
 	Registrant  *string `json:"registrant"`
 	Publication *string `json:"publication"`
 	CheckDigit  string  `json:"check_digit"`
-	Assigned    bool    `json:"assigned"`
 	Language    *string `json:"language"`
 }
 
@@ -308,7 +307,6 @@ func TestConformanceSpec(t *testing.T) {
 				Registrant:  deref(tc.Expected.Registrant),
 				Publication: deref(tc.Expected.Publication),
 				CheckDigit:  tc.Expected.CheckDigit,
-				Assigned:    tc.Expected.Assigned,
 				Language:    deref(tc.Expected.Language),
 			}
 			if !ok || got != want {

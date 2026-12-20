@@ -196,7 +196,7 @@ module Bookland
       return unless isbn13
 
       isbn = decode_canonical(isbn13)
-      isbn if isbn.assigned?
+      isbn if isbn.publication
     end
 
     #: (untyped other) -> bool

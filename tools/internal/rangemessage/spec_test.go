@@ -61,7 +61,6 @@ type decodedISBN struct {
 	Registrant  *string `json:"registrant"`
 	Publication *string `json:"publication"`
 	CheckDigit  string  `json:"check_digit"`
-	Assigned    bool    `json:"assigned"`
 	Language    *string `json:"language"`
 }
 
@@ -407,7 +406,6 @@ func refDecode(r *Ranges, s string) *decodedISBN {
 		Registrant:  strPtr(registrant),
 		Publication: strPtr(publication),
 		CheckDigit:  isbn13[12:],
-		Assigned:    true,
 		Language:    refLanguage(isbn13),
 	}
 }

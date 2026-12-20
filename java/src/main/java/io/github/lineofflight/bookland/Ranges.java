@@ -321,7 +321,6 @@ public final class Ranges {
             parts.registrant(),
             parts.publication(),
             checkDigit,
-            true,
             Bookland.language(isbn13).orElse(null)));
   }
 

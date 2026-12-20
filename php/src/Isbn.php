@@ -8,8 +8,8 @@ use Stringable;
 
 /**
  * A decoded ISBN. Only an ISBN in an assigned range decodes, so on a decoded
- * value `assigned` is always true and only `isbn10` (979 prefixes) and
- * `language` (multilingual groups) can be null.
+ * value only `isbn10` (979 prefixes) and `language` (multilingual groups) can
+ * be null.
  */
 final readonly class Isbn implements Stringable
 {
@@ -26,7 +26,6 @@ final readonly class Isbn implements Stringable
         public ?string $registrant,
         public ?string $publication,
         public string $checkDigit,
-        public bool $assigned,
         public ?string $language,
     ) {}
 
@@ -56,17 +55,11 @@ final readonly class Isbn implements Stringable
         if ($this->isbn10 === null) {
             return null;
         }
-        if (!$hyphenated || !$this->assigned) {
+        if (!$hyphenated || $this->group === null || $this->registrant === null || $this->publication === null) {
             return $this->isbn10;
         }
 
-        return sprintf(
-            '%s-%s-%s-%s',
-            (string) $this->group,
-            (string) $this->registrant,
-            (string) $this->publication,
-            $this->isbn10[9],
-        );
+        return sprintf('%s-%s-%s-%s', $this->group, $this->registrant, $this->publication, $this->isbn10[9]);
     }
 
     public function __toString(): string

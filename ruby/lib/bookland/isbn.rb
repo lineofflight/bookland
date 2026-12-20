@@ -176,7 +176,7 @@ module Bookland
       end
 
       isbn = ranges.send(:decode_canonical, isbn13) #: ISBN
-      raise UnassignedISBN, "unassigned ISBN: #{input.inspect}" unless isbn.assigned?
+      raise UnassignedISBN, "unassigned ISBN: #{input.inspect}" unless isbn.publication
       raise InvalidCheckDigit.new(given: cleaned, corrected: corrected, isbn13: isbn13) unless cleaned == corrected
 
       isbn
@@ -281,7 +281,7 @@ module Bookland
 
     #: (?hyphenated: bool) -> String
     def to_s(hyphenated: false)
-      return isbn13 unless hyphenated && assigned?
+      return isbn13 unless hyphenated && publication
 
       -"#{prefix}-#{group}-#{registrant}-#{publication}-#{check_digit}"
     end
@@ -292,16 +292,9 @@ module Bookland
 
       first9 = isbn13.byteslice(3, 9)
       cd10 = self.class.check_digit_10(first9)
-      return -"#{first9}#{cd10}" unless hyphenated && assigned?
+      return -"#{first9}#{cd10}" unless hyphenated && publication
 
       -"#{group}-#{registrant}-#{publication}-#{cd10}"
-    end
-
-    # Always true for an ISBN that parse or decode returned, since only an ISBN
-    # in an assigned range parses.
-    #: () -> bool
-    def assigned?
-      !publication.nil?
     end
 
     #: () -> String?

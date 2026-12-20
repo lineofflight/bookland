@@ -15,8 +15,8 @@ declare class TextDecoder {
 }
 
 /**
- * The structure of a valid ISBN. Only an ISBN in an assigned range decodes, so `assigned` is always
- * `true` and `group`, `groupName`, `registrant` and `publication` are always present.
+ * The structure of a valid ISBN. Only an ISBN in an assigned range decodes, so `group`,
+ * `groupName`, `registrant` and `publication` are always present.
  */
 export interface Decoded {
   readonly isbn13: string;
@@ -28,7 +28,6 @@ export interface Decoded {
   readonly registrant: string | null;
   readonly publication: string | null;
   readonly checkDigit: string;
-  readonly assigned: boolean;
   readonly language: string | null;
 }
 
@@ -386,7 +385,6 @@ export class Ranges {
       registrant: parts.registrant,
       publication: parts.publication,
       checkDigit,
-      assigned: true,
       language: language(isbn13),
     });
   }

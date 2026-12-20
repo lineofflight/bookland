@@ -7,7 +7,8 @@ Each package versions independently using SemVer (`MAJOR.MINOR.PATCH`). `MAJOR` 
 Go, Python, JavaScript, Rust, Elixir, Java, and .NET 2.0.0, PHP 4.0.0, and Ruby 5.0.0.
 
 - Breaking: a valid ISBN must now lie in a range the International ISBN Agency has assigned. `valid`, `valid_10`, and `valid_13` (as each language names them) used to check shape and check digit only, so they accepted numbers that are not ISBNs, such as `979-0` ISMNs for printed music. Validity now depends on the range snapshot.
-- Breaking: `parse` reports a number outside the assigned ranges as unassigned, a new error beside not-an-ISBN and bad check digit, whatever its check digit, so a check-digit correction is always a valid ISBN. `to_13`, `to_10`, and `decode` return nothing for such a number, and a decoded ISBN is always assigned.
+- Breaking: `parse` reports a number outside the assigned ranges as unassigned, a new error beside not-an-ISBN and bad check digit, whatever its check digit, so a check-digit correction is always a valid ISBN. `to_13`, `to_10`, and `decode` return nothing for such a number.
+- Breaking: the decoded value loses `assigned` (`Assigned`, `assigned?`, as each language names it). A decoded ISBN is always assigned, so drop the check.
 - Add `valid_check_digit` for the old meaning of `valid`: shape and check digit, no range lookup. To migrate, call it wherever you relied on that.
 - A `Ranges` value validates, parses, and converts against its own table, as it already hyphenated and decoded.
 - Go: the module path is now `github.com/lineofflight/bookland/go/v2`.

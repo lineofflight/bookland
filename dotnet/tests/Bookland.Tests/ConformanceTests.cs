@@ -176,7 +176,6 @@ public class ConformanceTests
         Assert.Equal(expected.GetProperty("registrant").GetString(), decoded.Registrant);
         Assert.Equal(expected.GetProperty("publication").GetString(), decoded.Publication);
         Assert.Equal(expected.GetProperty("check_digit").GetString(), decoded.CheckDigit);
-        Assert.Equal(expected.GetProperty("assigned").GetBoolean(), decoded.Assigned);
         Assert.Equal(expected.GetProperty("language").GetString(), decoded.Language);
     }
 

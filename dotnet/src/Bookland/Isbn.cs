@@ -10,9 +10,8 @@ namespace Bookland;
 /// cleaning, check digits, validation, parsing, conversion, hyphenation, and language inference.
 /// </summary>
 /// <remarks>
-/// Only a number in an assigned range parses or decodes, so <see cref="Assigned"/> is always <c>true</c> and
-/// <see cref="Group"/>, <see cref="GroupName"/>, <see cref="Registrant"/>, and <see cref="Publication"/> are
-/// never <c>null</c>.
+/// Only a number in an assigned range parses or decodes, so <see cref="Group"/>, <see cref="GroupName"/>,
+/// <see cref="Registrant"/>, and <see cref="Publication"/> are never <c>null</c>.
 /// </remarks>
 public sealed record Isbn
 {
@@ -101,12 +100,6 @@ public sealed record Isbn
 
     /// <summary>The ISBN-13 check digit (13th character).</summary>
     public string CheckDigit { get; }
-
-    /// <summary>
-    /// Whether both group and registrant ranges match, leaving at least one publication digit. Always <c>true</c>,
-    /// since only an ISBN in an assigned range parses or decodes.
-    /// </summary>
-    public bool Assigned => Publication is not null;
 
     /// <summary>The ISO 639-1 code of a single-language registration group, or <c>null</c>.</summary>
     public string? Language => LanguageOf(Isbn13);

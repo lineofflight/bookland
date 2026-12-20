@@ -202,11 +202,9 @@ describe("Ranges immutability and custom snapshots", () => {
     assert.strictEqual(customDecoded?.groupName, "Custom English");
     assert.strictEqual(customDecoded?.registrant, "1414");
     assert.strictEqual(customDecoded?.publication, "3951");
-    assert.strictEqual(customDecoded?.assigned, true);
 
     // Custom assigns 978-699, which is unassigned in default ranges.
     const custom699 = custom.decode("9786990000008");
-    assert.strictEqual(custom699?.assigned, true);
     assert.strictEqual(custom699?.group, "699");
     assert.strictEqual(custom699?.groupName, "Custom Group");
     assert.strictEqual(custom699?.registrant, "00");

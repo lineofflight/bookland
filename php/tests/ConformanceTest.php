@@ -261,7 +261,6 @@ final class ConformanceTest extends TestCase
                 $actual->checkDigit,
                 $context . ' checkDigit',
             );
-            self::assertSame(self::boolField($expectedMap, 'assigned'), $actual->assigned, $context . ' assigned');
             self::assertSame(
                 self::nullableStringField($expectedMap, 'language'),
                 $actual->language,

@@ -31,8 +31,7 @@ func Default() *Ranges {
 
 // Info holds the structural segments and metadata decoded from a valid ISBN.
 // Optional fields that do not apply (ISBN10 for 979 prefixes and Language for
-// multilingual registration groups) are "". Assigned is always true, since only
-// an ISBN in an assigned range decodes.
+// multilingual registration groups) are "".
 type Info struct {
 	ISBN13      string
 	ISBN10      string
@@ -43,7 +42,6 @@ type Info struct {
 	Registrant  string
 	Publication string
 	CheckDigit  string
-	Assigned    bool
 	Language    string
 }
 
@@ -302,7 +300,6 @@ func (r *Ranges) Decode(s string) (Info, bool) {
 		Registrant:  registrant,
 		Publication: publication,
 		CheckDigit:  check,
-		Assigned:    true,
 		Language:    Language(isbn13),
 	}, true
 }

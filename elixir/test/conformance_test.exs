@@ -155,7 +155,6 @@ defmodule Bookland.ConformanceTest do
           registrant: expected["registrant"],
           publication: expected["publication"],
           check_digit: expected["check_digit"],
-          assigned: expected["assigned"],
           language: expected["language"]
         }
 

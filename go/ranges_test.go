@@ -107,7 +107,7 @@ func TestCustomRangesLoadAndImmutability(t *testing.T) {
 	if !ok {
 		t.Fatal("custom.Decode(9780141439518) returned false")
 	}
-	if info.GroupName != "Custom English" || info.Registrant != "1414" || info.Publication != "3951" || !info.Assigned {
+	if info.GroupName != "Custom English" || info.Registrant != "1414" || info.Publication != "3951" {
 		t.Errorf("custom.Decode(9780141439518) = %+v", info)
 	}
 

@@ -28,7 +28,6 @@ isbn.group_name               # "English language"
 isbn.registrant               # "14"
 isbn.publication              # "143951"
 isbn.check_digit              # "8"
-isbn.assigned                 # True, always: only assigned ISBNs parse
 isbn.language                 # "en"
 ```
 

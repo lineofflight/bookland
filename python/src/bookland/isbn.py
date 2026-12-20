@@ -214,26 +214,14 @@ class ISBN:
         return parse(s, ranges=ranges)
 
     @property
-    def assigned(self) -> bool:
-        """Report whether both registration group and registrant ranges matched.
-
-        Always True for an ISBN returned by parse or decode, which reject unassigned numbers.
-        """
-        return (
-            self.group is not None
-            and self.registrant is not None
-            and bool(self.publication)
-        )
-
-    @property
     def language(self) -> str | None:
         """Return the inferred ISO 639-1 language code for single-language groups, or None."""
         return language(self.isbn13)
 
     @property
     def hyphenated(self) -> str:
-        """Return the hyphenated ISBN-13 when assigned, or plain isbn13 otherwise."""
-        if not self.assigned:
+        """Return the hyphenated ISBN-13, or plain isbn13 when built without a publication."""
+        if not self.publication:
             return self.isbn13
         return f"{self.prefix}-{self.group}-{self.registrant}-{self.publication}-{self.check_digit}"
 
@@ -241,16 +229,16 @@ class ISBN:
         return self.isbn13
 
     def format(self, hyphenated: bool = False) -> str:
-        """Format the ISBN-13, optionally hyphenated when assigned."""
+        """Format the ISBN-13, optionally hyphenated."""
         return self.hyphenated if hyphenated else self.isbn13
 
     def to_10(self, hyphenated: bool = False) -> str | None:
-        """Convert a 978 ISBN to ISBN-10, optionally hyphenated when assigned."""
+        """Convert a 978 ISBN to ISBN-10, optionally hyphenated."""
         if self.prefix != "978":
             return None
         first9 = self.isbn13[3:12]
         cd10 = _check_digit_10_unchecked(first9)
-        if not (hyphenated and self.assigned):
+        if not (hyphenated and self.publication):
             return f"{first9}{cd10}"
         return f"{self.group}-{self.registrant}-{self.publication}-{cd10}"
 

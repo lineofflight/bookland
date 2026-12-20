@@ -36,7 +36,6 @@ func main() {
 		fmt.Println(info.Registrant)  // 14
 		fmt.Println(info.Publication) // 143951
 		fmt.Println(info.CheckDigit)  // 8
-		fmt.Println(info.Assigned)    // true
 		fmt.Println(info.Language)    // en
 	}
 }

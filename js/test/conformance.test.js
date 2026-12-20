@@ -43,7 +43,6 @@ import {
  *   registrant: string | null,
  *   publication: string | null,
  *   check_digit: string,
- *   assigned: boolean,
  *   language: string | null
  * }} RawDecodedSpec
  * @typedef {{ input: string, expected: RawDecodedSpec | null }} DecodeCase
@@ -249,7 +248,6 @@ describe("spec/tests.json conformance suite", () => {
           registrant: tc.expected.registrant,
           publication: tc.expected.publication,
           checkDigit: tc.expected.check_digit,
-          assigned: tc.expected.assigned,
           language: tc.expected.language,
         },
         `decode(${JSON.stringify(tc.input)})`,

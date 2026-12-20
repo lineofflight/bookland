@@ -75,7 +75,6 @@ fn custom_ranges_from_json_does_not_mutate_default() {
     assert_eq!(custom_decoded.group_name.as_deref(), Some("Custom English"));
     assert_eq!(custom_decoded.registrant.as_deref(), Some("1414"));
     assert_eq!(custom_decoded.publication.as_deref(), Some("3951"));
-    assert!(custom_decoded.assigned);
 
     let default_decoded = decode("9780141439518").expect("default decode");
     assert_eq!(
@@ -84,7 +83,6 @@ fn custom_ranges_from_json_does_not_mutate_default() {
     );
     assert_eq!(default_decoded.registrant.as_deref(), Some("14"));
     assert_eq!(default_decoded.publication.as_deref(), Some("143951"));
-    assert!(default_decoded.assigned);
 
     // Prefix rule matches digit "3", but "978-3" is absent from custom groups.
     assert_eq!(custom.decode("9783161484100"), None);
@@ -106,7 +104,7 @@ fn validity_follows_ranges() {
     assert_eq!(parse(german13).as_deref(), Ok(german13));
     assert_eq!(to_13(german10).as_deref(), Some(german13));
     assert_eq!(to_10(german13).as_deref(), Some(german10));
-    assert!(decode(german13).expect("default decode").assigned);
+    assert_eq!(decode(german13).expect("default decode").isbn13, german13);
 
     assert!(!custom.valid(german13) && !custom.valid(german10));
     assert!(!custom.valid_13(german13) && !custom.valid_10(german10));
@@ -126,7 +124,10 @@ fn validity_follows_ranges() {
     assert_eq!(custom.to_13(english10).as_deref(), Some(english13));
     assert_eq!(custom.to_10(english13).as_deref(), Some(english10));
     assert_eq!(custom.to_10(english10).as_deref(), Some(english10));
-    assert!(custom.decode(english13).expect("custom decode").assigned);
+    assert_eq!(
+        custom.decode(english13).expect("custom decode").isbn13,
+        english13
+    );
     assert_eq!(
         custom.parse("9780141439510"),
         Err(ParseError::CheckDigit {
