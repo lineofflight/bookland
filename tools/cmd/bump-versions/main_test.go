@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -70,7 +71,7 @@ func TestBumpFirstRelease(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{
-		"go_tag=go/v1.0.0",
+		"go_tag=go/v2.0.0",
 		"ruby_tag=ruby/v4.0.0",
 		"python_tag=python/v1.0.0",
 		"js_tag=js/v1.0.0",
@@ -78,7 +79,7 @@ func TestBumpFirstRelease(t *testing.T) {
 		"elixir_tag=elixir/v1.0.0",
 		"java_tag=java/v1.0.0",
 		"dotnet_tag=dotnet/v1.0.0",
-		"php_tag=v1.1.0",
+		"php_tag=v4.0.0",
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("bump() = %q; want %q", got, want)
@@ -94,7 +95,7 @@ func TestBumpReleasedPackages(t *testing.T) {
 	t.Parallel()
 	root := writeFixtures(t)
 	tags := append([]string{
-		"go/v1.0.0", "go/v1.0.10", "go/v1.0.9",
+		"go/v1.1.1", "go/v2.0.0", "go/v2.0.10", "go/v2.0.9",
 		"ruby/v4.0.0",
 		"python/v1.0.0",
 		"js/v1.0.0",
@@ -102,7 +103,7 @@ func TestBumpReleasedPackages(t *testing.T) {
 		"elixir/v0.9.0",
 		"java/v1.0.0",
 		"dotnet/v1.0.0",
-		"v1.1.0", "v1.1.1",
+		"v1.2.1", "v4.0.0", "v4.0.1",
 	}, legacyRootTags...)
 
 	got, err := bump(root, tags)
@@ -110,7 +111,7 @@ func TestBumpReleasedPackages(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{
-		"go_tag=go/v1.0.11",
+		"go_tag=go/v2.0.11",
 		"ruby_tag=ruby/v4.0.1",
 		"python_tag=python/v1.0.1",
 		"js_tag=js/v1.0.1",
@@ -118,7 +119,7 @@ func TestBumpReleasedPackages(t *testing.T) {
 		"elixir_tag=elixir/v1.0.0",
 		"java_tag=java/v1.0.1",
 		"dotnet_tag=dotnet/v1.0.1",
-		"php_tag=v1.1.2",
+		"php_tag=v4.0.2",
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("bump() = %q; want %q", got, want)
@@ -145,6 +146,36 @@ func TestBumpReleasedPackages(t *testing.T) {
 				t.Errorf("%s = %q", p, got)
 			}
 		}
+	}
+}
+
+// A major release of a tag-versioned package starts at its floor, however high
+// the tags of the previous major run.
+func TestBumpStartsMajorAtFloor(t *testing.T) {
+	t.Parallel()
+	root := writeFixtures(t)
+	tags := append([]string{"go/v1.0.0", "go/v1.1.1", "v1.1.0", "v1.2.1"}, legacyRootTags...)
+
+	got, err := bump(root, tags)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(got, "go_tag=go/v2.0.0") || !slices.Contains(got, "php_tag=v4.0.0") {
+		t.Fatalf("bump() = %q; want go/v2.0.0 and v4.0.0", got)
+	}
+}
+
+// The Go major version is part of the module path, so the floor and go.mod
+// must agree or the tag would not resolve.
+func TestGoFloorMatchesModulePath(t *testing.T) {
+	t.Parallel()
+	b, err := os.ReadFile(filepath.Join("..", "..", "..", "go", "go.mod"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "module github.com/lineofflight/bookland/go/v" + strconv.Itoa(minGoVersion.major) + "\n"
+	if !strings.HasPrefix(string(b), want) {
+		t.Errorf("go/go.mod does not start with %q", want)
 	}
 }
 
@@ -191,26 +222,31 @@ func TestNextTagVersion(t *testing.T) {
 		name  string
 		tags  []string
 		want  string
-		first version
+		floor version
 	}{
 		{"no tags", nil, "1.0.0", version{1, 0, 0}},
 		{"numeric order", []string{"go/v1.0.2", "go/v1.0.10", "go/v1.1.0"}, "1.1.1", version{1, 0, 0}},
 		{"ignores other prefixes and junk", []string{"ruby/v9.0.0", "go/v1.2.3-rc.1", "go/v01.0.0", "go/v1.0.0"}, "1.0.1", version{1, 0, 0}},
+		{"floor above highest", []string{"go/v1.0.2", "go/v1.1.0"}, "2.0.0", version{2, 0, 0}},
+		{"floor already tagged", []string{"go/v1.1.0", "go/v2.0.0"}, "2.0.1", version{2, 0, 0}},
 	}
 	for _, tt := range tests {
-		if got := nextTagVersion(tt.tags, goTagPrefix, nil, tt.first).String(); got != tt.want {
+		if got := nextTagVersion(tt.tags, goTagPrefix, nil, tt.floor).String(); got != tt.want {
 			t.Errorf("%s: nextTagVersion() = %s; want %s", tt.name, got, tt.want)
 		}
 	}
 
 	// Root PHP tags skip legacy Ruby tags and never match prefixed tags.
 	tags := append([]string{"go/v5.0.0", "ruby/v4.0.0"}, legacyRootTags...)
-	if got := nextTagVersion(tags, phpTagPrefix, legacyRootTags, firstPHPVersion).String(); got != "1.1.0" {
+	if got := nextTagVersion(tags, phpTagPrefix, legacyRootTags, version{1, 1, 0}).String(); got != "1.1.0" {
 		t.Errorf("php first = %s; want 1.1.0", got)
 	}
 	tags = append(tags, "v1.1.0", "v1.1.3")
-	if got := nextTagVersion(tags, phpTagPrefix, legacyRootTags, firstPHPVersion).String(); got != "1.1.4" {
+	if got := nextTagVersion(tags, phpTagPrefix, legacyRootTags, version{1, 1, 0}).String(); got != "1.1.4" {
 		t.Errorf("php next = %s; want 1.1.4", got)
+	}
+	if got := nextTagVersion(tags, phpTagPrefix, legacyRootTags, minPHPVersion).String(); got != "4.0.0" {
+		t.Errorf("php major = %s; want 4.0.0", got)
 	}
 }
 
