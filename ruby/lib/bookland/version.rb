@@ -1,5 +1,5 @@
 # frozen_string_literal: true
 
 module Bookland
-  VERSION = "4.1.1" #: String
+  VERSION = "5.0.0" #: String
 end

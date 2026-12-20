@@ -2,6 +2,7 @@ package bookland_test
 
 import (
 	"bytes"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -10,7 +11,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/lineofflight/bookland/go"
+	"github.com/lineofflight/bookland/go/v2"
 )
 
 const customRangesJSON = `{
@@ -116,24 +117,66 @@ func TestCustomRangesLoadAndImmutability(t *testing.T) {
 	}
 
 	// Prefix rule [0, 5999999, 1] matches digit "3", but "978-3" is absent from custom groups.
-	unassignedGroup, ok := custom.Decode("9783161484100")
-	if !ok {
-		t.Fatal("custom.Decode(9783161484100) returned false")
-	}
-	if unassignedGroup.Assigned || unassignedGroup.Group != "" || unassignedGroup.GroupName != "" || unassignedGroup.Hyphenated != "9783161484100" {
-		t.Errorf("custom.Decode(unassigned group) = %+v", unassignedGroup)
+	if _, ok := custom.Decode("9783161484100"); ok {
+		t.Error("custom.Decode(unassigned group) returned true")
 	}
 
 	// Registrant rule of length 4 on 5-digit group 99992 leaves 0 publication digits -> unassigned.
-	noPub, ok := custom.Decode("9789999250009")
-	if !ok {
-		t.Fatal("custom.Decode(9789999250009) returned false")
-	}
-	if noPub.Assigned || noPub.Group != "99992" || noPub.GroupName != "Full Length Registrant" || noPub.Registrant != "" || noPub.Publication != "" {
-		t.Errorf("custom.Decode(zero publication digits) = %+v", noPub)
+	if _, ok := custom.Decode("9789999250009"); ok {
+		t.Error("custom.Decode(zero publication digits) returned true")
 	}
 	if got := custom.Hyphenate("9789999250009"); got != "9789999250009" {
 		t.Errorf("custom.Hyphenate(zero publication digits) = %q; want unhyphenated", got)
+	}
+}
+
+func TestValidityFollowsRanges(t *testing.T) {
+	t.Parallel()
+
+	custom, err := bookland.Load([]byte(customRangesJSON))
+	if err != nil {
+		t.Fatalf("Load(custom): %v", err)
+	}
+
+	// 978-3 is assigned in Default() but absent from the custom groups.
+	const german13, german10 = "9783161484100", "316148410X"
+	if !bookland.Valid(german13) || !bookland.Valid13(german13) || !bookland.Valid10(german10) {
+		t.Error("Default validity rejects an assigned 978-3 ISBN")
+	}
+	if custom.Valid(german13) || custom.Valid13(german13) || custom.Valid10(german10) || custom.Valid(german10) {
+		t.Error("custom validity accepts an ISBN outside its ranges")
+	}
+	if !bookland.ValidCheckDigit(german13) || !bookland.ValidCheckDigit(german10) {
+		t.Error("ValidCheckDigit rejects a right check digit")
+	}
+	if _, err := custom.Parse(german13); !errors.Is(err, bookland.ErrUnassigned) {
+		t.Errorf("custom.Parse(unassigned) error = %v; want ErrUnassigned", err)
+	}
+	if got, ok := custom.To13(german10); ok || got != "" {
+		t.Errorf("custom.To13(unassigned) = (%q, %v); want (\"\", false)", got, ok)
+	}
+	if got, ok := custom.To10(german13); ok || got != "" {
+		t.Errorf("custom.To10(unassigned) = (%q, %v); want (\"\", false)", got, ok)
+	}
+
+	// 978-0 is assigned in both.
+	if got, err := custom.Parse("0141439513"); err != nil || got != "9780141439518" {
+		t.Errorf("custom.Parse(assigned) = (%q, %v)", got, err)
+	}
+	if !custom.Valid("9780141439518") || !custom.Valid13("9780141439518") || !custom.Valid10("0141439513") {
+		t.Error("custom validity rejects an ISBN inside its ranges")
+	}
+	if got, ok := custom.To10("9780141439518"); !ok || got != "0141439513" {
+		t.Errorf("custom.To10(assigned) = (%q, %v)", got, ok)
+	}
+	var cdErr *bookland.CheckDigitError
+	if _, err := custom.Parse("9780141439510"); !errors.As(err, &cdErr) || cdErr.Corrected != "9780141439518" {
+		t.Errorf("custom.Parse(bad check digit) error = %v; want *CheckDigitError", err)
+	}
+
+	// A wrong check digit outside the ranges is unassigned: no correction makes it an ISBN.
+	if _, err := bookland.Parse("9790006500018"); !errors.Is(err, bookland.ErrUnassigned) {
+		t.Errorf("Parse(unassigned, bad check digit) error = %v; want ErrUnassigned", err)
 	}
 }
 

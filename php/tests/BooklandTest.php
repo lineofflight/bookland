@@ -12,6 +12,7 @@ use LineOfFlight\Bookland\InvalidCheckDigitException;
 use LineOfFlight\Bookland\InvalidIsbnException;
 use LineOfFlight\Bookland\Isbn;
 use LineOfFlight\Bookland\Ranges;
+use LineOfFlight\Bookland\UnassignedIsbnException;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 use RuntimeException;
@@ -77,11 +78,8 @@ final class BooklandTest extends TestCase
         self::assertNull($isbn979->to10());
         self::assertNull($isbn979->to10(hyphenated: true));
 
-        $unassignedReg = Isbn::parse('9786270000001');
-        self::assertFalse($unassignedReg->assigned);
-        self::assertSame('9786270000001', $unassignedReg->format(hyphenated: true));
-        self::assertSame('6270000009', $unassignedReg->to10());
-        self::assertSame('6270000009', $unassignedReg->to10(hyphenated: true));
+        $this->expectException(UnassignedIsbnException::class);
+        Isbn::parse('9786270000001');
     }
 
     public function testExceptionHierarchyAndReadonlyFields(): void
@@ -89,12 +87,21 @@ final class BooklandTest extends TestCase
         self::assertTrue((new ReflectionClass(BooklandException::class))->isSubclassOf(RuntimeException::class));
         self::assertTrue((new ReflectionClass(InvalidIsbnException::class))->isSubclassOf(BooklandException::class));
         self::assertTrue((new ReflectionClass(InvalidCheckDigitException::class))->isSubclassOf(BooklandException::class));
+        self::assertSame(BooklandException::class, get_parent_class(UnassignedIsbnException::class));
 
         try {
             Bookland::parse('invalid');
             self::fail('Expected InvalidIsbnException');
         } catch (BooklandException $e) {
             self::assertInstanceOf(InvalidIsbnException::class, $e);
+        }
+
+        try {
+            Bookland::parse('979-0-0065-0001-7');
+            self::fail('Expected UnassignedIsbnException');
+        } catch (BooklandException $e) {
+            self::assertInstanceOf(UnassignedIsbnException::class, $e);
+            self::assertStringContainsString('979-0-0065-0001-7', $e->getMessage());
         }
 
         try {
@@ -179,9 +186,69 @@ final class BooklandTest extends TestCase
         self::assertSame($defaultSerial, Ranges::default()->serial());
         self::assertSame('978-0-14-143951-8', Bookland::hyphenate('9780141439518'));
 
-        $decodedDefault = Bookland::decode('9786990000008');
-        self::assertNotNull($decodedDefault);
-        self::assertFalse($decodedDefault->assigned);
+        self::assertNull(Bookland::decode('9786990000008'));
+    }
+
+    public function testValidityFollowsRanges(): void
+    {
+        $custom = Ranges::fromJson(self::CUSTOM_RANGES_JSON);
+
+        // 978-3 is assigned in the default ranges but absent from the custom ones.
+        $german13 = '9783161484100';
+        $german10 = '316148410X';
+        self::assertTrue(Bookland::valid($german13));
+        self::assertTrue(Bookland::valid13($german13));
+        self::assertTrue(Bookland::valid10($german10));
+        self::assertTrue(Bookland::validCheckDigit($german13));
+        self::assertTrue(Bookland::validCheckDigit($german10));
+
+        self::assertFalse($custom->valid($german13));
+        self::assertFalse($custom->valid($german10));
+        self::assertFalse($custom->valid13($german13));
+        self::assertFalse($custom->valid10($german10));
+        self::assertFalse(Bookland::valid($german13, $custom));
+        self::assertFalse(Bookland::valid13($german13, $custom));
+        self::assertFalse(Bookland::valid10($german10, $custom));
+        self::assertNull($custom->to13($german10));
+        self::assertNull($custom->to10($german13));
+        self::assertNull($custom->decode($german13));
+        self::assertNull(Bookland::to13($german10, $custom));
+        self::assertNull(Bookland::to10($german13, $custom));
+        self::assertNull(Bookland::decode($german13, $custom));
+
+        foreach ([
+            static fn(): string => $custom->parse($german13),
+            static fn(): string => Bookland::parse($german13, $custom),
+            static fn(): Isbn => Isbn::parse($german13, $custom),
+            // A wrong check digit outside the ranges is unassigned: no correction makes it an ISBN.
+            static fn(): string => Bookland::parse('9790006500018'),
+        ] as $parse) {
+            try {
+                $parse();
+                self::fail('Expected UnassignedIsbnException');
+            } catch (UnassignedIsbnException) {
+                self::addToAssertionCount(1);
+            }
+        }
+
+        // 978-0 is assigned in both.
+        self::assertSame('9780141439518', $custom->parse('0141439513'));
+        self::assertSame('9780141439518', Bookland::parse('0141439513', $custom));
+        self::assertTrue($custom->valid('9780141439518'));
+        self::assertTrue($custom->valid13('9780141439518'));
+        self::assertTrue($custom->valid10('0141439513'));
+        self::assertFalse($custom->valid10('9780141439518'));
+        self::assertFalse($custom->valid13('0141439513'));
+        self::assertSame('9780141439518', $custom->to13('0141439513'));
+        self::assertSame('0141439513', $custom->to10('9780141439518'));
+        self::assertSame('0141439513', Bookland::to10('9780141439518', $custom));
+
+        try {
+            $custom->parse('9780141439510');
+            self::fail('Expected InvalidCheckDigitException');
+        } catch (InvalidCheckDigitException $e) {
+            self::assertSame('9780141439518', $e->corrected);
+        }
     }
 
     public function testMalformedRangesPayloadsAndUnreadableFilesAreRejected(): void

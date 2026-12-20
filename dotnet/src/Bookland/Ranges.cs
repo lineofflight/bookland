@@ -9,7 +9,7 @@ using System.Text.Json;
 namespace Bookland;
 
 /// <summary>
-/// An immutable International ISBN Agency range table used for hyphenation and decoding.
+/// An immutable International ISBN Agency range table used for validation, parsing, hyphenation, and decoding.
 /// </summary>
 public sealed class Ranges
 {
@@ -156,19 +156,85 @@ public sealed class Ranges
             : $"{as13.Substring(0, 3)}-{group}-{registrant}-{publication}-{cleaned[12]}";
     }
 
-    /// <summary>Parses and decodes a valid ISBN-10 or ISBN-13 using this table.</summary>
-    /// <param name="input">The input to decode.</param>
-    /// <returns>The decoded ISBN, or <c>null</c> for invalid input or bad check digits.</returns>
-    public Isbn? Decode(string? input)
+    /// <summary>
+    /// Reports whether the cleaned input is a valid ISBN-10: one with the right check digit, in a range this
+    /// table lists as assigned.
+    /// </summary>
+    /// <param name="input">The input to check.</param>
+    /// <returns><c>true</c> when valid.</returns>
+    public bool Valid10(string? input) =>
+        input is not null && Isbn.Clean(input) is { Length: 10 } cleaned && DecodeCleaned(cleaned) is not null;
+
+    /// <summary>
+    /// Reports whether the cleaned input is a valid <c>978</c> or <c>979</c> ISBN-13: one with the right check
+    /// digit, in a range this table lists as assigned.
+    /// </summary>
+    /// <param name="input">The input to check.</param>
+    /// <returns><c>true</c> when valid.</returns>
+    public bool Valid13(string? input) =>
+        input is not null && Isbn.Clean(input) is { Length: 13 } cleaned && DecodeCleaned(cleaned) is not null;
+
+    /// <summary>
+    /// Reports whether the cleaned input is a valid ISBN-10 or ISBN-13: one with the right check digit, in a
+    /// range this table lists as assigned.
+    /// </summary>
+    /// <param name="input">The input to check.</param>
+    /// <returns><c>true</c> when valid.</returns>
+    public bool Valid(string? input) => Decode(input) is not null;
+
+    /// <summary>Parses an ISBN-10 or ISBN-13 into a canonical, decoded <see cref="Isbn"/> using this table.</summary>
+    /// <param name="input">The input to parse.</param>
+    /// <returns>The decoded ISBN.</returns>
+    /// <exception cref="InvalidIsbnException">The input is not shaped like an ISBN.</exception>
+    /// <exception cref="UnassignedIsbnException">The input is outside the ranges this table lists as assigned.</exception>
+    /// <exception cref="InvalidCheckDigitException">The input is in an assigned range but its check digit is wrong.</exception>
+    public Isbn Parse(string input)
     {
-        var isbn13 = Isbn.Canonical13(input);
-        return isbn13 is null ? null : DecodeCanonical(isbn13);
+        ArgumentNullException.ThrowIfNull(input);
+
+        var cleaned = Isbn.Clean(input);
+        var as13 = Isbn.ShapedAs13(cleaned) ?? throw new InvalidIsbnException($"Invalid ISBN: \"{input}\"");
+        var isbn = Corrected(as13) ?? throw new UnassignedIsbnException($"Unassigned ISBN: \"{input}\"");
+        var corrected = InFormOf(cleaned, isbn);
+        if (cleaned != corrected)
+        {
+            throw new InvalidCheckDigitException(cleaned, corrected, isbn.Isbn13);
+        }
+
+        return isbn;
     }
 
-    internal Isbn DecodeCanonical(string isbn13)
+    /// <summary>Converts a valid ISBN-10 or ISBN-13 to its 13-digit ISBN-13 using this table.</summary>
+    /// <param name="input">The input to convert.</param>
+    /// <returns>The ISBN-13, or <c>null</c> for invalid input.</returns>
+    public string? To13(string? input) => Decode(input)?.Isbn13;
+
+    /// <summary>Converts a valid ISBN-10 or <c>978</c> ISBN-13 to its 10-character ISBN-10 using this table.</summary>
+    /// <param name="input">The input to convert.</param>
+    /// <returns>The ISBN-10, or <c>null</c> for <c>979</c> ISBNs and invalid input.</returns>
+    public string? To10(string? input) => Decode(input)?.Isbn10;
+
+    /// <summary>Parses and decodes a valid ISBN-10 or ISBN-13 using this table.</summary>
+    /// <param name="input">The input to decode.</param>
+    /// <returns>The decoded ISBN, or <c>null</c> for invalid shapes, unassigned ranges, or bad check digits.</returns>
+    public Isbn? Decode(string? input) => input is null ? null : DecodeCleaned(Isbn.Clean(input));
+
+    private static string InFormOf(string cleaned, Isbn isbn) => cleaned.Length == 13 ? isbn.Isbn13 : isbn.Isbn10!;
+
+    private Isbn? DecodeCleaned(string cleaned)
     {
+        var as13 = Isbn.ShapedAs13(cleaned);
+        var isbn = as13 is null ? null : Corrected(as13);
+        return isbn is not null && cleaned == InFormOf(cleaned, isbn) ? isbn : null;
+    }
+
+    // Decodes the ISBN that an ISBN-13-shaped string is once its check digit is right, or null when unassigned.
+    private Isbn? Corrected(string as13)
+    {
+        var first12 = as13.Substring(0, 12);
+        var isbn13 = first12 + Isbn.CheckDigit13(first12);
         var (group, groupName, registrant, publication) = SplitParts(isbn13);
-        return new Isbn(isbn13, group, groupName, registrant, publication);
+        return publication is null ? null : new Isbn(isbn13, group, groupName, registrant, publication);
     }
 
     private static Ranges LoadDefault()

@@ -15,9 +15,11 @@ import {
   Ranges,
   to10,
   to13,
+  UnassignedISBNError,
   valid,
   valid10,
   valid13,
+  validCheckDigit,
 } from "../dist/index.js";
 import { RANGES_DATA } from "../dist/ranges-data.js";
 import { renderRangesModule } from "../scripts/sync-ranges.mjs";
@@ -105,6 +107,14 @@ describe("error hierarchy and readonly properties", () => {
     assert.ok(invalid instanceof InvalidISBNError);
     assert.strictEqual(invalid.name, "InvalidISBNError");
     assert.strictEqual(invalid.message, "not an ISBN");
+
+    const unassigned = new UnassignedISBNError();
+    assert.ok(unassigned instanceof Error);
+    assert.ok(unassigned instanceof BooklandError);
+    assert.ok(unassigned instanceof UnassignedISBNError);
+    assert.ok(!(unassigned instanceof InvalidISBNError));
+    assert.strictEqual(unassigned.name, "UnassignedISBNError");
+    assert.strictEqual(unassigned.message, "unassigned ISBN");
 
     const checkErr = new CheckDigitError("0804429573", "080442957X", "9780804429573");
     assert.ok(checkErr instanceof Error);
@@ -203,24 +213,13 @@ describe("Ranges immutability and custom snapshots", () => {
     assert.strictEqual(custom699?.publication, "0000");
     assert.strictEqual(custom699?.hyphenated, "978-699-00-0000-8");
 
-    const default699 = decode("9786990000008");
-    assert.strictEqual(default699?.assigned, false);
-    assert.strictEqual(default699?.group, null);
+    assert.strictEqual(decode("9786990000008"), null);
 
     // Prefix rule matches "3", but "978-3" is absent from custom groups.
-    const missingGroup = custom.decode("9783161484100");
-    assert.strictEqual(missingGroup?.assigned, false);
-    assert.strictEqual(missingGroup?.group, null);
-    assert.strictEqual(missingGroup?.groupName, null);
-    assert.strictEqual(missingGroup?.hyphenated, "9783161484100");
+    assert.strictEqual(custom.decode("9783161484100"), null);
 
     // 5-digit group 99992 + 4-digit registrant leaves 0 publication digits -> unassigned.
-    const zeroPub = custom.decode("9789999250009");
-    assert.strictEqual(zeroPub?.assigned, false);
-    assert.strictEqual(zeroPub?.group, "99992");
-    assert.strictEqual(zeroPub?.groupName, "Full Length Registrant");
-    assert.strictEqual(zeroPub?.registrant, null);
-    assert.strictEqual(zeroPub?.publication, null);
+    assert.strictEqual(custom.decode("9789999250009"), null);
     assert.strictEqual(custom.hyphenate("9789999250009"), "9789999250009");
 
     // Load from Uint8Array and mutate input buffer afterwards.
@@ -232,6 +231,43 @@ describe("Ranges immutability and custom snapshots", () => {
 
     assert.strictEqual(Ranges.default(), defaultBefore);
     assert.strictEqual(Ranges.default().serial, defaultSerial);
+  });
+
+  it("makes validity follow the ranges", () => {
+    const custom = Ranges.fromJSON(CUSTOM_RANGES_JSON);
+
+    // 978-3 is assigned in the default ranges but absent from the custom groups.
+    const german13 = "9783161484100";
+    const german10 = "316148410X";
+    assert.ok(valid(german13) && valid13(german13) && valid10(german10));
+    assert.strictEqual(parse(german13), german13);
+    assert.strictEqual(custom.valid(german13), false);
+    assert.strictEqual(custom.valid(german10), false);
+    assert.strictEqual(custom.valid13(german13), false);
+    assert.strictEqual(custom.valid10(german10), false);
+    assert.ok(validCheckDigit(german13) && validCheckDigit(german10));
+    assert.throws(() => custom.parse(german13), UnassignedISBNError);
+    assert.throws(() => custom.parse(german10), UnassignedISBNError);
+    assert.strictEqual(custom.to13(german10), null);
+    assert.strictEqual(custom.to10(german13), null);
+    assert.strictEqual(custom.decode(german13), null);
+
+    // 978-0 is assigned in both.
+    assert.strictEqual(custom.parse("0141439513"), "9780141439518");
+    assert.ok(custom.valid("9780141439518"));
+    assert.ok(custom.valid13("9780141439518"));
+    assert.ok(custom.valid10("0141439513"));
+    assert.ok(valid("9780141439518"));
+    assert.strictEqual(custom.to13("0141439513"), "9780141439518");
+    assert.strictEqual(custom.to10("9780141439518"), "0141439513");
+    assert.throws(
+      () => custom.parse("9780141439510"),
+      (err) => err instanceof CheckDigitError && err.corrected === "9780141439518",
+    );
+
+    // A wrong check digit outside the ranges is unassigned: no correction makes it an ISBN.
+    assert.throws(() => parse("9790006500018"), UnassignedISBNError);
+    assert.throws(() => custom.parse("9783161484109"), UnassignedISBNError);
   });
 
   it("lists registration groups in order as frozen values", () => {
@@ -312,6 +348,7 @@ describe("Ranges immutability and custom snapshots", () => {
       valid10,
       valid13,
       valid,
+      validCheckDigit,
       parse,
       to13,
       to10,
@@ -323,5 +360,6 @@ describe("Ranges immutability and custom snapshots", () => {
       assert.throws(() => fn(/** @type {never} */ (null)), TypeError);
       assert.throws(() => fn(/** @type {never} */ (123)), TypeError);
     }
+    assert.throws(() => Ranges.default().valid(/** @type {never} */ (null)), TypeError);
   });
 });

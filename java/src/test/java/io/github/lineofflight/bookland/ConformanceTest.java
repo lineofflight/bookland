@@ -61,6 +61,7 @@ class ConformanceTest {
             "valid_10",
             "valid_13",
             "valid",
+            "valid_check_digit",
             "parse",
             "to_13",
             "to_10",
@@ -102,6 +103,11 @@ class ConformanceTest {
   }
 
   @TestFactory
+  Stream<DynamicTest> validCheckDigit() {
+    return expect("valid_check_digit", Bookland::validCheckDigit);
+  }
+
+  @TestFactory
   Stream<DynamicTest> to13() {
     return expect("to_13", s -> orNull(Bookland.to13(s)));
   }
@@ -138,6 +144,8 @@ class ConformanceTest {
             case "valid" -> assertEquals(c.get("isbn13"), Bookland.parse(input));
             case "not_isbn" ->
                 assertThrows(InvalidIsbnException.class, () -> Bookland.parse(input));
+            case "unassigned" ->
+                assertThrows(UnassignedIsbnException.class, () -> Bookland.parse(input));
             case "check_digit" -> {
               InvalidCheckDigitException e =
                   assertThrows(InvalidCheckDigitException.class, () -> Bookland.parse(input));

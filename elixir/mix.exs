@@ -1,7 +1,7 @@
 defmodule Bookland.MixProject do
   use Mix.Project
 
-  @version "1.1.1"
+  @version "2.0.0"
   @source_url "https://github.com/lineofflight/bookland"
 
   def project do

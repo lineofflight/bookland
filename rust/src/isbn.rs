@@ -1,13 +1,17 @@
 use std::error::Error;
 use std::fmt;
 
-/// Error returned by [`parse`] when an input is not a valid ISBN.
+/// Error returned by [`parse`](crate::parse) when an input is not a valid ISBN.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ParseError {
     /// Input is not shaped like an ISBN-10 or a `978`/`979` ISBN-13.
     NotIsbn,
-    /// Input has valid ISBN-10 or `978`/`979` ISBN-13 shape, but its final
-    /// character does not match the expected check digit.
+    /// Input is shaped like an ISBN but lies outside the ranges the
+    /// International ISBN Agency has assigned, so it is not an ISBN. `979-0`
+    /// ISMNs for printed music are the common case.
+    Unassigned,
+    /// Input is in an assigned range, but its final character does not match
+    /// the expected check digit.
     CheckDigit {
         /// Cleaned input as given.
         given: String,
@@ -22,6 +26,7 @@ impl fmt::Display for ParseError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::NotIsbn => f.write_str("not an ISBN"),
+            Self::Unassigned => f.write_str("unassigned ISBN"),
             Self::CheckDigit {
                 given, corrected, ..
             } => match corrected.chars().next_back() {
@@ -133,22 +138,13 @@ pub(crate) fn check_digit_13_unchecked(first12: &[u8]) -> char {
     char::from(b'0' + ((10 - (sum % 10)) % 10) as u8)
 }
 
-/// Cleans `input` and reports whether it is a valid ISBN-10.
-pub fn valid_10(input: &str) -> bool {
-    let c = clean(input);
-    let bytes = c.as_bytes();
-    is_isbn10_shaped(bytes) && check_digit_10_unchecked(&bytes[..9]) == char::from(bytes[9])
-}
-
-/// Cleans `input` and reports whether it is a valid `978` or `979` ISBN-13.
-pub fn valid_13(input: &str) -> bool {
-    let c = clean(input);
-    let bytes = c.as_bytes();
-    is_isbn13_shaped(bytes) && check_digit_13_unchecked(&bytes[..12]) == char::from(bytes[12])
-}
-
-/// Cleans `input` and reports whether it is a valid ISBN-10 or ISBN-13.
-pub fn valid(input: &str) -> bool {
+/// Cleans `input` and reports whether it is shaped like an ISBN-10 or a
+/// `978`/`979` ISBN-13 and ends in the right check digit.
+///
+/// Does not consult the range table, so it also accepts numbers the
+/// International ISBN Agency has not assigned, such as `979-0` ISMNs. Use
+/// [`valid`](crate::valid) to check for a real ISBN.
+pub fn valid_check_digit(input: &str) -> bool {
     let c = clean(input);
     let bytes = c.as_bytes();
     if is_isbn13_shaped(bytes) {
@@ -157,81 +153,6 @@ pub fn valid(input: &str) -> bool {
         check_digit_10_unchecked(&bytes[..9]) == char::from(bytes[9])
     } else {
         false
-    }
-}
-
-/// Cleans `input` and returns its canonical 13-digit ISBN-13.
-///
-/// Returns [`ParseError::CheckDigit`] when `input` has valid ISBN-10 or
-/// `978`/`979` ISBN-13 shape with the wrong check digit, and
-/// [`ParseError::NotIsbn`] otherwise.
-pub fn parse(input: &str) -> Result<String, ParseError> {
-    let c = clean(input);
-    let bytes = c.as_bytes();
-    if is_isbn13_shaped(bytes) {
-        let want = check_digit_13_unchecked(&bytes[..12]);
-        if char::from(bytes[12]) != want {
-            let mut fixed = String::with_capacity(13);
-            fixed.push_str(&c[..12]);
-            fixed.push(want);
-            return Err(ParseError::CheckDigit {
-                given: c,
-                corrected: fixed.clone(),
-                isbn13: fixed,
-            });
-        }
-        Ok(c)
-    } else if is_isbn10_shaped(bytes) {
-        let want10 = check_digit_10_unchecked(&bytes[..9]);
-        let mut isbn13 = String::with_capacity(13);
-        isbn13.push_str("978");
-        isbn13.push_str(&c[..9]);
-        let cd13 = check_digit_13_unchecked(isbn13.as_bytes());
-        isbn13.push(cd13);
-
-        if char::from(bytes[9]) != want10 {
-            let mut corrected = String::with_capacity(10);
-            corrected.push_str(&c[..9]);
-            corrected.push(want10);
-            return Err(ParseError::CheckDigit {
-                given: c,
-                corrected,
-                isbn13,
-            });
-        }
-        Ok(isbn13)
-    } else {
-        Err(ParseError::NotIsbn)
-    }
-}
-
-/// Cleans and validates `input`, converting a valid ISBN-10 to its `978`
-/// ISBN-13 and returning a valid ISBN-13 as 13 digits.
-///
-/// Returns `None` for invalid shapes or bad check digits.
-pub fn to_13(input: &str) -> Option<String> {
-    parse(input).ok()
-}
-
-/// Cleans and validates `input`, converting a valid `978` ISBN-13 to its
-/// 10-character ISBN-10 and returning a valid ISBN-10 as 10 characters.
-///
-/// Returns `None` for `979` ISBNs, invalid shapes, or bad check digits.
-pub fn to_10(input: &str) -> Option<String> {
-    let c = clean(input);
-    let bytes = c.as_bytes();
-    if is_isbn10_shaped(bytes) && check_digit_10_unchecked(&bytes[..9]) == char::from(bytes[9]) {
-        Some(c)
-    } else if is_isbn13_shaped(bytes)
-        && bytes.starts_with(b"978")
-        && check_digit_13_unchecked(&bytes[..12]) == char::from(bytes[12])
-    {
-        let mut out = String::with_capacity(10);
-        out.push_str(&c[3..12]);
-        out.push(check_digit_10_unchecked(&bytes[3..12]));
-        Some(out)
-    } else {
-        None
     }
 }
 

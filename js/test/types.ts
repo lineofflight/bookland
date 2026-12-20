@@ -14,9 +14,11 @@ import {
   Ranges,
   to10,
   to13,
+  UnassignedISBNError,
   valid,
   valid10,
   valid13,
+  validCheckDigit,
 } from "../dist/index.js";
 
 export function verifyCompileTimeTypes(): void {
@@ -26,6 +28,7 @@ export function verifyCompileTimeTypes(): void {
   const v10: boolean = valid10("0141439513");
   const v13: boolean = valid13("9780141439518");
   const v: boolean = valid("0141439513");
+  const vcd: boolean = validCheckDigit("9790006500017");
   const canonical: string = parse("0141439513");
   const as13: string | null = to13("0141439513");
   const as10: string | null = to10("9780141439518");
@@ -44,6 +47,13 @@ export function verifyCompileTimeTypes(): void {
   const fromStr: Ranges = Ranges.fromJSON("{}");
   const fromBytes: Ranges = Ranges.fromJSON(new Uint8Array());
   const groups: readonly Group[] = ranges.groups();
+  const rv: boolean =
+    ranges.valid("0141439513") && ranges.valid10("0141439513") && ranges.valid13("9780141439518");
+  const rParsed: string = ranges.parse("0141439513");
+  const r13: string | null = ranges.to13("0141439513");
+  const r10: string | null = ranges.to10("9780141439518");
+  const rHyph: string = ranges.hyphenate("9780141439518");
+  const rInfo: Decoded | null = ranges.decode("9780141439518");
   // @ts-expect-error Ranges constructor is private
   new Ranges();
   // @ts-expect-error Ranges metadata is readonly
@@ -51,6 +61,7 @@ export function verifyCompileTimeTypes(): void {
 
   const err = new CheckDigitError("0141439510", "0141439513", "9780141439518");
   const baseErr: BooklandError = new InvalidISBNError();
+  const unassignedErr: BooklandError = new UnassignedISBNError();
   // @ts-expect-error CheckDigitError fields are readonly
   err.given = "other";
 
@@ -61,6 +72,7 @@ export function verifyCompileTimeTypes(): void {
     v10,
     v13,
     v,
+    vcd,
     canonical,
     as13,
     as10,
@@ -69,6 +81,13 @@ export function verifyCompileTimeTypes(): void {
     fromStr,
     fromBytes,
     groups,
+    rv,
+    rParsed,
+    r13,
+    r10,
+    rHyph,
+    rInfo,
     baseErr,
+    unassignedErr,
   ];
 }

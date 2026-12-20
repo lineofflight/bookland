@@ -8,12 +8,19 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, NoReturn
 
+from .errors import (
+    BooklandError,
+    InvalidCheckDigitError,
+    InvalidISBNError,
+    UnassignedISBNError,
+)
 from .isbn import (
     ISBN,
+    _check_digit_10_unchecked,
+    _check_digit_13_unchecked,
     _is_isbn10_shaped,
     _is_isbn13_shaped,
     clean,
-    to_13,
 )
 
 if TYPE_CHECKING:
@@ -272,17 +279,64 @@ class Ranges:
             return f"{group}-{registrant}-{publication}-{cleaned[9]}"
         return f"{prefix}-{group}-{registrant}-{publication}-{cleaned[12]}"
 
-    def decode(self, s: str) -> ISBN | None:
-        """Validate s and decode its segments against this range table, or return None."""
-        isbn13 = to_13(s)
-        if isbn13 is None:
-            return None
-        return self._decode_canonical(isbn13)
-
-    def _decode_canonical(self, isbn13: str) -> ISBN:
-        prefix, group, group_name, registrant, publication = self._split_parts(
-            isbn13[:12]
+    def valid_10(self, s: str) -> bool:
+        """Report whether s is a valid ISBN-10: right check digit, in a range this table assigns."""
+        if not isinstance(s, str):
+            return False
+        cleaned = clean(s)
+        return (
+            _is_isbn10_shaped(cleaned)
+            and _check_digit_10_unchecked(cleaned[:9]) == cleaned[9]
+            and self._assigned(f"978{cleaned[:9]}")
         )
+
+    def valid_13(self, s: str) -> bool:
+        """Report whether s is a valid 978/979 ISBN-13: right check digit, in a range this table assigns."""
+        if not isinstance(s, str):
+            return False
+        cleaned = clean(s)
+        return (
+            _is_isbn13_shaped(cleaned)
+            and _check_digit_13_unchecked(cleaned[:12]) == cleaned[12]
+            and self._assigned(cleaned[:12])
+        )
+
+    def valid(self, s: str) -> bool:
+        """Report whether s is a valid ISBN-10 or ISBN-13: right check digit, in a range this table assigns."""
+        return self.decode(s) is not None
+
+    def parse(self, s: str) -> ISBN:
+        """Parse s into an immutable ISBN against this range table.
+
+        Raises InvalidISBNError when s is not shaped like an ISBN, UnassignedISBNError
+        when it is outside the ranges this table assigns, and InvalidCheckDigitError
+        when it is inside one with the wrong check digit, so a correction is always an ISBN.
+        """
+        cleaned = clean(s) if isinstance(s, str) else ""
+        if _is_isbn13_shaped(cleaned):
+            prefix12 = cleaned[:12]
+        elif _is_isbn10_shaped(cleaned):
+            prefix12 = f"978{cleaned[:9]}"
+        else:
+            msg = f"invalid ISBN: {s!r}"
+            raise InvalidISBNError(msg)
+
+        prefix, group, group_name, registrant, publication = self._split_parts(prefix12)
+        if publication is None:
+            msg = f"unassigned ISBN: {s!r}"
+            raise UnassignedISBNError(msg)
+
+        isbn13 = f"{prefix12}{_check_digit_13_unchecked(prefix12)}"
+        if len(cleaned) == 10:
+            corrected = f"{cleaned[:9]}{_check_digit_10_unchecked(cleaned[:9])}"
+        else:
+            corrected = isbn13
+        if cleaned != corrected:
+            raise InvalidCheckDigitError(
+                given=cleaned,
+                corrected=corrected,
+                isbn13=isbn13,
+            )
         return ISBN(
             isbn13=isbn13,
             prefix=prefix,
@@ -292,6 +346,26 @@ class Ranges:
             publication=publication,
             check_digit=isbn13[12],
         )
+
+    def to_13(self, s: str) -> str | None:
+        """Validate s against this range table and return its 13-digit ISBN-13, or None."""
+        isbn = self.decode(s)
+        return None if isbn is None else isbn.isbn13
+
+    def to_10(self, s: str) -> str | None:
+        """Validate s against this range table and return its ISBN-10 (for 978 prefixes), or None."""
+        isbn = self.decode(s)
+        return None if isbn is None else isbn.to_10()
+
+    def decode(self, s: str) -> ISBN | None:
+        """Validate s and decode its segments against this range table, or return None."""
+        try:
+            return self.parse(s)
+        except BooklandError:
+            return None
+
+    def _assigned(self, prefix12: str) -> bool:
+        return self._split_parts(prefix12)[4] is not None
 
     def _split_parts(
         self,

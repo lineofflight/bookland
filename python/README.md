@@ -28,7 +28,7 @@ isbn.group_name               # "English language"
 isbn.registrant               # "14"
 isbn.publication              # "143951"
 isbn.check_digit              # "8"
-isbn.assigned                 # True
+isbn.assigned                 # True, always: only assigned ISBNs parse
 isbn.language                 # "en"
 ```
 
@@ -37,22 +37,35 @@ isbn.language                 # "en"
 ### Validation and Helpers
 
 ```python
-bookland.valid("0-8044-2957-x")            # True
-bookland.valid_10("0-8044-2957-x")         # True
-bookland.valid_13("9798886451740")         # True
+bookland.valid("0-8044-2957-x")              # True
+bookland.valid_10("0-8044-2957-x")           # True
+bookland.valid_13("9798886451740")           # True
+bookland.valid("9790006500017")              # False, an ISMN
+bookland.valid_check_digit("9790006500017")  # True
+```
+
+A number is valid only when it has the right check digit and falls in a range the International ISBN Agency has assigned. Unassigned numbers, such as `979-0` ISMNs for printed music, are not ISBNs. Validity therefore depends on the range snapshot: a number in a newly assigned range is invalid until you update the package or load a fresher `ranges.json`. `valid_check_digit` checks shape and check digit alone.
+
+```python
 bookland.clean("ISBN-10: 0-8044-2957-x")   # "080442957X"
 bookland.check_digit_10("080442957")       # "X"
 bookland.check_digit_13("978014143951")    # "8"
 bookland.to_13("0-8044-2957-x")            # "9780804429573"
 bookland.to_10("978-0-8044-2957-3")        # "080442957X"
 bookland.hyphenate("0141439513")           # "0-14-143951-3"
-bookland.decode("9780141439518")           # ISBN(...) or None
+bookland.decode("9780141439518")           # ISBN(...), or None when not valid
 bookland.language("979-10-375-0000-7")     # "fr"
 ```
 
 ### Errors
 
-Bad check digits are never silently repaired. `bookland.parse` raises `bookland.InvalidCheckDigitError` (`< BooklandError < ValueError`) with `given`, `corrected`, and canonical `isbn13` attributes, or `bookland.InvalidISBNError` (`< BooklandError < ValueError`) when the input is not shaped like an ISBN:
+`bookland.parse` raises one of three errors, each a `BooklandError` (a `ValueError`), checked in this order:
+
+- `bookland.InvalidISBNError` when the input is not shaped like an ISBN.
+- `bookland.UnassignedISBNError` when it is shaped like one but falls outside the assigned ranges.
+- `bookland.InvalidCheckDigitError` when it is in an assigned range with the wrong check digit, with `given`, `corrected`, and canonical `isbn13` attributes.
+
+Bad check digits are never silently repaired, and `corrected` is always a valid ISBN: an unassigned number with a wrong check digit raises `UnassignedISBNError`.
 
 ```python
 try:
@@ -61,7 +74,14 @@ except bookland.InvalidCheckDigitError as err:
     err.given      # "0804429573"
     err.corrected  # "080442957X"
     err.isbn13     # "9780804429573"
+
+try:
+    bookland.parse("979-0-0065-0001-7")
+except bookland.UnassignedISBNError:
+    ...  # an ISMN, not an ISBN
 ```
+
+`to_13`, `to_10`, and `decode` return `None` in all three cases.
 
 ### Custom Range Snapshots
 
@@ -72,10 +92,15 @@ ranges = bookland.Ranges.from_file("/path/to/ranges.json")
 ranges.serial
 ranges.date
 ranges.groups()  # (Group(prefix="978", group="0", name="English language"), ...)
+ranges.valid("9780141439518")    # True when this snapshot assigns the range
+ranges.parse("9780141439518")    # ISBN, or raises as bookland.parse does
+ranges.decode("9780141439518")   # ISBN or None
 ranges.hyphenate("9780141439518")
-ranges.decode("9780141439518")  # ISBN or None
+bookland.valid("9780141439518", ranges=ranges)
 bookland.parse("9780141439518", ranges=ranges)
 ```
+
+`Ranges` also has `valid_10`, `valid_13`, `to_13`, and `to_10`, and every top-level function that consults ranges takes the same optional `ranges=` argument.
 
 ## License
 

@@ -4,7 +4,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/lineofflight/bookland/go"
+	"github.com/lineofflight/bookland/go/v2"
 )
 
 func ExampleParse() {
@@ -19,6 +19,20 @@ func ExampleParse() {
 	// Output:
 	// 9780804429573 <nil>
 	// 0804429573 080442957X 9780804429573
+}
+
+func ExampleValid() {
+	fmt.Println(bookland.Valid("978-0-14-143951-8"))
+	// 979-0 holds ISMNs for printed music, which no ISBN range covers.
+	fmt.Println(bookland.Valid("9790006500017"))
+	fmt.Println(bookland.ValidCheckDigit("9790006500017"))
+	_, err := bookland.Parse("9790006500017")
+	fmt.Println(errors.Is(err, bookland.ErrUnassigned))
+	// Output:
+	// true
+	// false
+	// true
+	// true
 }
 
 func ExampleHyphenate() {

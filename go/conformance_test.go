@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/lineofflight/bookland/go"
+	"github.com/lineofflight/bookland/go/v2"
 )
 
 type conformanceSuite struct {
@@ -18,6 +18,7 @@ type conformanceSuite struct {
 	Valid10      []boolCase   `json:"valid_10"`
 	Valid13      []boolCase   `json:"valid_13"`
 	Valid        []boolCase   `json:"valid"`
+	ValidCheck   []boolCase   `json:"valid_check_digit"`
 	Parse        []parseCase  `json:"parse"`
 	To13         []optStrCase `json:"to_13"`
 	To10         []optStrCase `json:"to_10"`
@@ -145,6 +146,9 @@ func TestConformanceSpec(t *testing.T) {
 			if got := bookland.Valid10(tc.Input); got != tc.Expected {
 				t.Errorf("Valid10(%q) = %v; want %v", tc.Input, got, tc.Expected)
 			}
+			if got := bookland.Default().Valid10(tc.Input); got != tc.Expected {
+				t.Errorf("Default().Valid10(%q) = %v; want %v", tc.Input, got, tc.Expected)
+			}
 		}
 	})
 
@@ -155,6 +159,9 @@ func TestConformanceSpec(t *testing.T) {
 		for _, tc := range suite.Valid13 {
 			if got := bookland.Valid13(tc.Input); got != tc.Expected {
 				t.Errorf("Valid13(%q) = %v; want %v", tc.Input, got, tc.Expected)
+			}
+			if got := bookland.Default().Valid13(tc.Input); got != tc.Expected {
+				t.Errorf("Default().Valid13(%q) = %v; want %v", tc.Input, got, tc.Expected)
 			}
 		}
 	})
@@ -167,6 +174,20 @@ func TestConformanceSpec(t *testing.T) {
 			if got := bookland.Valid(tc.Input); got != tc.Expected {
 				t.Errorf("Valid(%q) = %v; want %v", tc.Input, got, tc.Expected)
 			}
+			if got := bookland.Default().Valid(tc.Input); got != tc.Expected {
+				t.Errorf("Default().Valid(%q) = %v; want %v", tc.Input, got, tc.Expected)
+			}
+		}
+	})
+
+	t.Run("valid_check_digit", func(t *testing.T) {
+		if len(suite.ValidCheck) == 0 {
+			t.Fatal("empty valid_check_digit cases")
+		}
+		for _, tc := range suite.ValidCheck {
+			if got := bookland.ValidCheckDigit(tc.Input); got != tc.Expected {
+				t.Errorf("ValidCheckDigit(%q) = %v; want %v", tc.Input, got, tc.Expected)
+			}
 		}
 	})
 
@@ -176,6 +197,9 @@ func TestConformanceSpec(t *testing.T) {
 		}
 		for _, tc := range suite.Parse {
 			got, err := bookland.Parse(tc.Input)
+			if gotDef, errDef := bookland.Default().Parse(tc.Input); gotDef != got || (errDef == nil) != (err == nil) {
+				t.Errorf("Parse(%q) != Default().Parse(%q)", tc.Input, tc.Input)
+			}
 			switch tc.Status {
 			case "valid":
 				if err != nil || got != tc.ISBN13 {
@@ -184,6 +208,10 @@ func TestConformanceSpec(t *testing.T) {
 			case "not_isbn":
 				if got != "" || !errors.Is(err, bookland.ErrNotISBN) {
 					t.Errorf("Parse(%q) = (%q, %v); want (\"\", ErrNotISBN)", tc.Input, got, err)
+				}
+			case "unassigned":
+				if got != "" || !errors.Is(err, bookland.ErrUnassigned) {
+					t.Errorf("Parse(%q) = (%q, %v); want (\"\", ErrUnassigned)", tc.Input, got, err)
 				}
 			case "check_digit":
 				var cdErr *bookland.CheckDigitError

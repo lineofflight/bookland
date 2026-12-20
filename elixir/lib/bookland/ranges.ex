@@ -102,9 +102,13 @@ defmodule Bookland.Ranges do
   `default/0` returns the embedded range snapshot compiled from `priv/ranges.json`.
   `from_json/1` and `from_file/1` parse custom snapshots into independent
   `%Bookland.Ranges{}` structs without mutating `default/0`.
+
+  The table decides which numbers are ISBNs: `valid?/2`, `parse/2`, `to_13/2`, `to_10/2`,
+  and `decode/2` accept a number only when it falls in a range the struct lists as assigned.
   """
 
-  alias Bookland.{Group, ISBN, RangesError}
+  alias Bookland.{CheckDigitError, Group, ISBN, InvalidISBNError, RangesError}
+  alias Bookland.UnassignedISBNError
   alias Bookland.Ranges.Parser
 
   @ranges_path Path.expand("../../priv/ranges.json", __DIR__)
@@ -230,82 +234,158 @@ defmodule Bookland.Ranges do
   end
 
   @doc """
+  Cleans `input` and reports whether it is a valid ISBN-10: one with the right check digit,
+  inside a range `ranges` lists as assigned.
+  """
+  @spec valid_10?(t(), String.t()) :: boolean()
+  def valid_10?(%__MODULE__{} = ranges, input) when is_binary(input) do
+    cleaned = Bookland.clean(input)
+    Bookland.isbn10_shaped?(cleaned) and match?({:ok, _}, parse_cleaned(ranges, cleaned))
+  end
+
+  @doc """
+  Cleans `input` and reports whether it is a valid `978` or `979` ISBN-13: one with the right
+  check digit, inside a range `ranges` lists as assigned.
+  """
+  @spec valid_13?(t(), String.t()) :: boolean()
+  def valid_13?(%__MODULE__{} = ranges, input) when is_binary(input) do
+    cleaned = Bookland.clean(input)
+    Bookland.isbn13_shaped?(cleaned) and match?({:ok, _}, parse_cleaned(ranges, cleaned))
+  end
+
+  @doc """
+  Cleans `input` and reports whether it is a valid ISBN-10 or ISBN-13: one with the right
+  check digit, inside a range `ranges` lists as assigned.
+  """
+  @spec valid?(t(), String.t()) :: boolean()
+  def valid?(%__MODULE__{} = ranges, input) when is_binary(input) do
+    match?({:ok, _}, parse(ranges, input))
+  end
+
+  @doc """
+  Cleans `input` and returns `{:ok, isbn13}` with its canonical 13-digit ISBN-13.
+
+  Returns `{:error, :not_isbn}` when `input` is not shaped like an ISBN,
+  `{:error, :unassigned}` when it is outside the ranges `ranges` lists as assigned, and
+  `{:error, %Bookland.CheckDigitError{}}` when it is inside one with the wrong check digit,
+  so a correction is always an ISBN.
+  """
+  @spec parse(t(), String.t()) ::
+          {:ok, String.t()} | {:error, :not_isbn | :unassigned | CheckDigitError.t()}
+  def parse(%__MODULE__{} = ranges, input) when is_binary(input) do
+    parse_cleaned(ranges, Bookland.clean(input))
+  end
+
+  @doc """
+  Cleans `input` and returns its canonical 13-digit ISBN-13, raising
+  `Bookland.InvalidISBNError`, `Bookland.UnassignedISBNError`, or `Bookland.CheckDigitError`
+  where `parse/2` returns an error.
+  """
+  @spec parse!(t(), String.t()) :: String.t()
+  def parse!(%__MODULE__{} = ranges, input) when is_binary(input) do
+    case parse(ranges, input) do
+      {:ok, isbn13} -> isbn13
+      {:error, %CheckDigitError{} = err} -> raise err
+      {:error, :unassigned} -> raise UnassignedISBNError, input: input
+      {:error, :not_isbn} -> raise InvalidISBNError, input: input
+    end
+  end
+
+  @doc """
+  Cleans and validates `input` using `ranges`, converting a valid ISBN-10 to its `978`
+  ISBN-13 and returning a valid ISBN-13 as 13 digits. Returns `nil` for invalid shapes,
+  unassigned ranges, or bad check digits.
+  """
+  @spec to_13(t(), String.t()) :: String.t() | nil
+  def to_13(%__MODULE__{} = ranges, input) when is_binary(input) do
+    case parse(ranges, input) do
+      {:ok, isbn13} -> isbn13
+      {:error, _} -> nil
+    end
+  end
+
+  @doc """
+  Cleans and validates `input` using `ranges`, converting a valid `978` ISBN-13 to its
+  10-character ISBN-10 and returning a valid ISBN-10 as 10 characters. Returns `nil` for
+  `979` ISBNs, invalid shapes, unassigned ranges, or bad check digits.
+  """
+  @spec to_10(t(), String.t()) :: String.t() | nil
+  def to_10(%__MODULE__{} = ranges, input) when is_binary(input) do
+    case parse(ranges, input) do
+      {:ok, isbn13} -> isbn10(isbn13)
+      {:error, _} -> nil
+    end
+  end
+
+  @doc """
   Parses and validates `input`, then decodes its structural segments against `ranges`.
 
-  Returns `%Bookland.ISBN{}` for valid ISBN-10 and ISBN-13 inputs, or `nil` for non-ISBN
-  inputs and inputs with invalid check digits.
+  Returns `%Bookland.ISBN{}` for valid ISBN-10 and ISBN-13 inputs, or `nil` for invalid
+  shapes, unassigned ranges, and bad check digits.
   """
   @spec decode(t(), String.t()) :: ISBN.t() | nil
   def decode(%__MODULE__{} = ranges, input) when is_binary(input) do
-    case Bookland.parse(input) do
+    case parse(ranges, input) do
       {:ok, isbn13} -> decode_isbn13(ranges, isbn13)
       {:error, _} -> nil
     end
   end
 
+  # `isbn13` has passed `parse/2`, so its group, registrant, and publication are all present.
   defp decode_isbn13(%__MODULE__{} = ranges, isbn13) do
-    prefix = binary_part(isbn13, 0, 3)
     check_digit = binary_part(isbn13, 12, 1)
-    lang = Bookland.language(isbn13)
 
-    isbn10 =
-      if prefix == "978" do
-        first9 = binary_part(isbn13, 3, 9)
-        first9 <> Bookland.check_digit_10(first9)
-      else
-        nil
-      end
+    {prefix, group, group_name, registrant, publication} =
+      parts(ranges, binary_part(isbn13, 0, 12))
 
-    prefix12 = binary_part(isbn13, 0, 12)
+    %ISBN{
+      isbn13: isbn13,
+      isbn10: isbn10(isbn13),
+      hyphenated:
+        prefix <> "-" <> group <> "-" <> registrant <> "-" <> publication <> "-" <> check_digit,
+      prefix: prefix,
+      group: group,
+      group_name: group_name,
+      registrant: registrant,
+      publication: publication,
+      check_digit: check_digit,
+      assigned: true,
+      language: Bookland.language(isbn13)
+    }
+  end
 
-    case parts(ranges, prefix12) do
-      {_, nil, _, _, _} ->
-        %ISBN{
-          isbn13: isbn13,
-          isbn10: isbn10,
-          hyphenated: isbn13,
-          prefix: prefix,
-          group: nil,
-          group_name: nil,
-          registrant: nil,
-          publication: nil,
-          check_digit: check_digit,
-          assigned: false,
-          language: lang
-        }
+  defp parse_cleaned(ranges, cleaned) do
+    case prefix12_for_shape(cleaned) do
+      nil ->
+        {:error, :not_isbn}
 
-      {_, group, group_name, nil, nil} ->
-        %ISBN{
-          isbn13: isbn13,
-          isbn10: isbn10,
-          hyphenated: isbn13,
-          prefix: prefix,
-          group: group,
-          group_name: group_name,
-          registrant: nil,
-          publication: nil,
-          check_digit: check_digit,
-          assigned: false,
-          language: lang
-        }
+      prefix12 ->
+        isbn13 = prefix12 <> Bookland.check_digit_13(prefix12)
+        corrected = if byte_size(cleaned) == 10, do: isbn10(isbn13), else: isbn13
 
-      {_, group, group_name, registrant, publication} ->
-        %ISBN{
-          isbn13: isbn13,
-          isbn10: isbn10,
-          hyphenated:
-            prefix <>
-              "-" <> group <> "-" <> registrant <> "-" <> publication <> "-" <> check_digit,
-          prefix: prefix,
-          group: group,
-          group_name: group_name,
-          registrant: registrant,
-          publication: publication,
-          check_digit: check_digit,
-          assigned: true,
-          language: lang
-        }
+        cond do
+          not assigned?(ranges, prefix12) ->
+            {:error, :unassigned}
+
+          cleaned == corrected ->
+            {:ok, isbn13}
+
+          true ->
+            {:error, %CheckDigitError{given: cleaned, corrected: corrected, isbn13: isbn13}}
+        end
     end
+  end
+
+  defp isbn10(<<"978", first9::binary-size(9), _check>>) do
+    first9 <> Bookland.check_digit_10(first9)
+  end
+
+  defp isbn10(_isbn13), do: nil
+
+  # Reports whether `prefix12`, the first 12 digits of an ISBN-13, falls in a registrant
+  # range `ranges` lists, leaving at least one publication digit.
+  defp assigned?(ranges, prefix12) do
+    match?({_, _, _, _, publication} when is_binary(publication), parts(ranges, prefix12))
   end
 
   defp prefix12_for_shape(cleaned) do

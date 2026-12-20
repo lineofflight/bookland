@@ -15,6 +15,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -75,20 +76,55 @@ class RangesTest {
     assertTrue(decoded.assigned());
     assertEquals("14", Bookland.decode("9780141439518").orElseThrow().registrant());
 
-    Isbn unassignedGroup = custom.decode("9783161484100").orElseThrow();
-    assertFalse(unassignedGroup.assigned());
-    assertNull(unassignedGroup.group());
-    assertNull(unassignedGroup.groupName());
-    assertEquals("9783161484100", unassignedGroup.hyphenated());
-    assertEquals("de", unassignedGroup.language());
+    // The prefix rule matches group 3, but the custom groups lack 978-3.
+    assertEquals(Optional.empty(), custom.decode("9783161484100"));
+    assertEquals("9783161484100", custom.hyphenate("9783161484100"));
 
-    Isbn noPublication = custom.decode("9789999250009").orElseThrow();
-    assertFalse(noPublication.assigned());
-    assertEquals("99992", noPublication.group());
-    assertEquals("Full Length Registrant", noPublication.groupName());
-    assertNull(noPublication.registrant());
-    assertNull(noPublication.publication());
+    // A four-digit registrant in the five-digit group 99992 leaves no publication digit.
+    assertEquals(Optional.empty(), custom.decode("9789999250009"));
     assertEquals("9789999250009", custom.hyphenate("9789999250009"));
+  }
+
+  @Test
+  void validityFollowsRanges() {
+    Ranges custom = Ranges.fromJson(CUSTOM);
+
+    // 978-3 is assigned in the default ranges but absent from the custom groups.
+    String german13 = "9783161484100";
+    String german10 = "316148410X";
+    assertTrue(Bookland.valid(german13));
+    assertTrue(Bookland.valid13(german13));
+    assertTrue(Bookland.valid10(german10));
+    assertEquals(german13, Bookland.parse(german10));
+    assertFalse(custom.valid(german13));
+    assertFalse(custom.valid(german10));
+    assertFalse(custom.valid13(german13));
+    assertFalse(custom.valid10(german10));
+    assertTrue(Bookland.validCheckDigit(german13));
+    assertTrue(Bookland.validCheckDigit(german10));
+    assertThrows(UnassignedIsbnException.class, () -> custom.parse(german13));
+    assertThrows(UnassignedIsbnException.class, () -> custom.parse(german10));
+    assertEquals(Optional.empty(), custom.to13(german10));
+    assertEquals(Optional.empty(), custom.to10(german13));
+    assertEquals(Optional.empty(), custom.decode(german13));
+
+    // 978-0 is assigned in both.
+    assertEquals("9780141439518", custom.parse("0141439513"));
+    assertTrue(custom.valid("9780141439518"));
+    assertTrue(custom.valid13("9780141439518"));
+    assertTrue(custom.valid10("0141439513"));
+    assertFalse(custom.valid10("9780141439518"));
+    assertFalse(custom.valid13("0141439513"));
+    assertEquals(Optional.of("9780141439518"), custom.to13("0141439513"));
+    assertEquals(Optional.of("0141439513"), custom.to10("9780141439518"));
+    assertTrue(Bookland.valid("9780141439518"));
+    InvalidCheckDigitException badCheckDigit =
+        assertThrows(InvalidCheckDigitException.class, () -> custom.parse("9780141439510"));
+    assertEquals("9780141439518", badCheckDigit.corrected());
+
+    // A wrong check digit outside the ranges is unassigned: no correction makes it an ISBN.
+    assertThrows(UnassignedIsbnException.class, () -> Bookland.parse("9790006500018"));
+    assertThrows(UnassignedIsbnException.class, () -> custom.parse("9783161484101"));
   }
 
   @Test
@@ -184,6 +220,11 @@ class RangesTest {
     InvalidIsbnException notIsbn =
         assertThrows(InvalidIsbnException.class, () -> Bookland.parse("x"));
     assertEquals("not an ISBN", notIsbn.getMessage());
+    UnassignedIsbnException unassigned =
+        assertThrows(UnassignedIsbnException.class, () -> Bookland.parse("9790006500017"));
+    assertEquals("unassigned ISBN", unassigned.getMessage());
+    assertTrue(BooklandException.class.isAssignableFrom(UnassignedIsbnException.class));
+    assertFalse(InvalidIsbnException.class.isAssignableFrom(UnassignedIsbnException.class));
   }
 
   @Test

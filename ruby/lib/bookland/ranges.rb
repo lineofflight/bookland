@@ -165,12 +165,38 @@ module Bookland
       end
     end
 
+    # Whether input is an ISBN-10 or ISBN-13 with the right check digit, inside
+    # a range this snapshot lists as assigned.
+    #: (untyped input) -> bool
+    def valid?(input)
+      ISBN.valid?(input, ranges: self)
+    end
+
+    #: (untyped input) -> bool
+    def valid_10?(input)
+      ISBN.valid_10?(input, ranges: self)
+    end
+
+    #: (untyped input) -> bool
+    def valid_13?(input)
+      ISBN.valid_13?(input, ranges: self)
+    end
+
+    # Like ISBN.parse, against this snapshot.
+    #: (String input) -> ISBN
+    def parse(input)
+      ISBN.parse(input, ranges: self)
+    end
+
+    # The ISBN that parse returns, or nil where parse raises: for invalid
+    # shapes, unassigned ranges and wrong check digits.
     #: (String? input) -> ISBN?
     def decode(input)
       isbn13 = ISBN.send(:canonical_13, input) #: String?
-      return nil unless isbn13
+      return unless isbn13
 
-      decode_canonical(isbn13)
+      isbn = decode_canonical(isbn13)
+      isbn if isbn.assigned?
     end
 
     #: (untyped other) -> bool

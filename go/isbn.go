@@ -10,8 +10,13 @@ import (
 // 978/979 ISBN-13.
 var ErrNotISBN = errors.New("not an ISBN")
 
-// CheckDigitError indicates that an input is shaped like an ISBN-10 or 978/979
-// ISBN-13, but its final character does not match the expected check digit.
+// ErrUnassigned indicates that an input is shaped like an ISBN but lies outside
+// the ranges the International ISBN Agency has assigned, so it is not an ISBN.
+// 979-0 ISMNs for printed music are the common case.
+var ErrUnassigned = errors.New("unassigned ISBN")
+
+// CheckDigitError indicates that an input is in an assigned range, but its
+// final character does not match the expected check digit.
 // Given is the cleaned input, Corrected is the input in its original length
 // with the right check digit, and ISBN13 is the canonical 13-digit ISBN.
 type CheckDigitError struct {
@@ -90,20 +95,11 @@ func checkDigit13Unchecked(first12 string) byte {
 	return byte('0' + (10-sum%10)%10)
 }
 
-// Valid10 cleans s and reports whether it is a valid ISBN-10.
-func Valid10(s string) bool {
-	c := Clean(s)
-	return isISBN10Shaped(c) && checkDigit10Unchecked(c[:9]) == c[9]
-}
-
-// Valid13 cleans s and reports whether it is a valid 978 or 979 ISBN-13.
-func Valid13(s string) bool {
-	c := Clean(s)
-	return isISBN13Shaped(c) && checkDigit13Unchecked(c[:12]) == c[12]
-}
-
-// Valid cleans s and reports whether it is a valid ISBN-10 or ISBN-13.
-func Valid(s string) bool {
+// ValidCheckDigit cleans s and reports whether it is shaped like an ISBN-10 or
+// a 978/979 ISBN-13 and ends in the right check digit. It does not consult the
+// range table, so it also accepts numbers the International ISBN Agency has not
+// assigned, such as 979-0 ISMNs. Use [Valid] to check for a real ISBN.
+func ValidCheckDigit(s string) bool {
 	c := Clean(s)
 	switch {
 	case isISBN13Shaped(c):
@@ -115,57 +111,44 @@ func Valid(s string) bool {
 	}
 }
 
+// Valid10 cleans s and reports whether it is a valid ISBN-10: one with the
+// right check digit, inside a range [Default] lists as assigned.
+func Valid10(s string) bool {
+	return Default().Valid10(s)
+}
+
+// Valid13 cleans s and reports whether it is a valid 978 or 979 ISBN-13: one
+// with the right check digit, inside a range [Default] lists as assigned.
+func Valid13(s string) bool {
+	return Default().Valid13(s)
+}
+
+// Valid cleans s and reports whether it is a valid ISBN-10 or ISBN-13: one
+// with the right check digit, inside a range [Default] lists as assigned.
+func Valid(s string) bool {
+	return Default().Valid(s)
+}
+
 // Parse cleans s and returns its canonical 13-digit ISBN-13. It returns
-// [*CheckDigitError] when s has valid ISBN shape with the wrong check digit,
-// and [ErrNotISBN] otherwise.
+// [ErrNotISBN] when s is not shaped like an ISBN, [ErrUnassigned] when it is
+// outside the ranges [Default] lists as assigned, and [*CheckDigitError] when
+// it is inside one with the wrong check digit.
 func Parse(s string) (string, error) {
-	c := Clean(s)
-	switch {
-	case isISBN13Shaped(c):
-		want := checkDigit13Unchecked(c[:12])
-		if c[12] != want {
-			fixed := c[:12] + string(want)
-			return "", &CheckDigitError{Given: c, Corrected: fixed, ISBN13: fixed}
-		}
-		return c, nil
-	case isISBN10Shaped(c):
-		want := checkDigit10Unchecked(c[:9])
-		prefix12 := "978" + c[:9]
-		isbn13 := prefix12 + string(checkDigit13Unchecked(prefix12))
-		if c[9] != want {
-			fixed := c[:9] + string(want)
-			return "", &CheckDigitError{Given: c, Corrected: fixed, ISBN13: isbn13}
-		}
-		return isbn13, nil
-	default:
-		return "", ErrNotISBN
-	}
+	return Default().Parse(s)
 }
 
 // To13 cleans and validates s, converting a valid ISBN-10 to its 978 ISBN-13
-// and returning a valid ISBN-13 as 13 digits. Invalid inputs and mistyped check
-// digits return ("", false).
+// and returning a valid ISBN-13 as 13 digits. Invalid shapes, unassigned
+// ranges, and mistyped check digits return ("", false).
 func To13(s string) (string, bool) {
-	isbn13, err := Parse(s)
-	if err != nil {
-		return "", false
-	}
-	return isbn13, true
+	return Default().To13(s)
 }
 
 // To10 cleans and validates s, converting a valid 978 ISBN-13 to its 10-character
 // ISBN-10 and returning a valid ISBN-10 as 10 characters. 979 ISBNs, invalid
-// shapes, and mistyped check digits return ("", false).
+// shapes, unassigned ranges, and mistyped check digits return ("", false).
 func To10(s string) (string, bool) {
-	c := Clean(s)
-	switch {
-	case isISBN10Shaped(c) && checkDigit10Unchecked(c[:9]) == c[9]:
-		return c, true
-	case isISBN13Shaped(c) && strings.HasPrefix(c, "978") && checkDigit13Unchecked(c[:12]) == c[12]:
-		return c[3:12] + string(checkDigit10Unchecked(c[3:12])), true
-	default:
-		return "", false
-	}
+	return Default().To10(s)
 }
 
 var singleLanguageGroups = map[string]string{

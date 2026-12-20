@@ -18,6 +18,7 @@ type conformanceSuite struct {
 	Valid10      []boolCase   `json:"valid_10"`
 	Valid13      []boolCase   `json:"valid_13"`
 	Valid        []boolCase   `json:"valid"`
+	ValidCheck   []boolCase   `json:"valid_check_digit"`
 	Parse        []parseCase  `json:"parse"`
 	To13         []optStrCase `json:"to_13"`
 	To10         []optStrCase `json:"to_10"`
@@ -100,7 +101,7 @@ func TestRootRangesAndConformanceSpec(t *testing.T) {
 
 	if len(suite.Clean) == 0 || len(suite.CheckDigit10) == 0 || len(suite.CheckDigit13) == 0 ||
 		len(suite.Valid10) == 0 || len(suite.Valid13) == 0 || len(suite.Valid) == 0 ||
-		len(suite.Parse) == 0 || len(suite.To13) == 0 || len(suite.To10) == 0 ||
+		len(suite.ValidCheck) == 0 || len(suite.Parse) == 0 || len(suite.To13) == 0 || len(suite.To10) == 0 ||
 		len(suite.Hyphenate) == 0 || len(suite.Decode) == 0 || len(suite.Language) == 0 ||
 		len(suite.Groups) == 0 {
 		t.Fatal("every section in spec/tests.json must be non-empty")
@@ -124,35 +125,40 @@ func TestRootRangesAndConformanceSpec(t *testing.T) {
 		}
 	}
 	for _, tc := range suite.Valid10 {
-		if got := refValid10(tc.Input); got != tc.Expected {
+		if got := refValid10(ranges, tc.Input); got != tc.Expected {
 			t.Errorf("valid_10(%q) = %v; spec has %v", tc.Input, got, tc.Expected)
 		}
 	}
 	for _, tc := range suite.Valid13 {
-		if got := refValid13(tc.Input); got != tc.Expected {
+		if got := refValid13(ranges, tc.Input); got != tc.Expected {
 			t.Errorf("valid_13(%q) = %v; spec has %v", tc.Input, got, tc.Expected)
 		}
 	}
 	for _, tc := range suite.Valid {
-		if got := refValid10(tc.Input) || refValid13(tc.Input); got != tc.Expected {
+		if got := refValid10(ranges, tc.Input) || refValid13(ranges, tc.Input); got != tc.Expected {
 			t.Errorf("valid(%q) = %v; spec has %v", tc.Input, got, tc.Expected)
 		}
 	}
+	for _, tc := range suite.ValidCheck {
+		if got := refValidCheckDigit(tc.Input); got != tc.Expected {
+			t.Errorf("valid_check_digit(%q) = %v; spec has %v", tc.Input, got, tc.Expected)
+		}
+	}
 	for _, tc := range suite.Parse {
-		got := refParse(tc.Input)
+		got := refParse(ranges, tc.Input)
 		got.Input = tc.Input
 		if got != tc {
 			t.Errorf("parse(%q) = %+v; spec has %+v", tc.Input, got, tc)
 		}
 	}
 	for _, tc := range suite.To13 {
-		got := refTo13(tc.Input)
+		got := refTo13(ranges, tc.Input)
 		if !optEqual(got, tc.Expected) {
 			t.Errorf("to_13(%q) = %v; spec has %v", tc.Input, fmtOpt(got), fmtOpt(tc.Expected))
 		}
 	}
 	for _, tc := range suite.To10 {
-		got := refTo10(tc.Input)
+		got := refTo10(ranges, tc.Input)
 		if !optEqual(got, tc.Expected) {
 			t.Errorf("to_10(%q) = %v; spec has %v", tc.Input, fmtOpt(got), fmtOpt(tc.Expected))
 		}
@@ -256,26 +262,40 @@ func refCheckDigit13(first12 string) *string {
 	return &out
 }
 
-func refValid10(s string) bool {
-	c := refClean(s)
-	if !refIs10Shaped(c) {
-		return false
-	}
-	return *refCheckDigit10(c[:9]) == c[9:]
-}
-
-func refValid13(s string) bool {
-	c := refClean(s)
-	if !refIs13Shaped(c) {
-		return false
-	}
-	return *refCheckDigit13(c[:12]) == c[12:]
-}
-
-func refParse(s string) parseCase {
+func refValidCheckDigit(s string) bool {
 	c := refClean(s)
 	switch {
 	case refIs13Shaped(c):
+		return *refCheckDigit13(c[:12]) == c[12:]
+	case refIs10Shaped(c):
+		return *refCheckDigit10(c[:9]) == c[9:]
+	default:
+		return false
+	}
+}
+
+func refAssigned(r *Ranges, first12 string) bool {
+	_, _, _, publication := refParts(r, first12+"0")
+	return publication != ""
+}
+
+func refValid10(r *Ranges, s string) bool {
+	c := refClean(s)
+	return refIs10Shaped(c) && refValidCheckDigit(c) && refAssigned(r, "978"+c[:9])
+}
+
+func refValid13(r *Ranges, s string) bool {
+	c := refClean(s)
+	return refIs13Shaped(c) && refValidCheckDigit(c) && refAssigned(r, c[:12])
+}
+
+func refParse(r *Ranges, s string) parseCase {
+	c := refClean(s)
+	switch {
+	case refIs13Shaped(c):
+		if !refAssigned(r, c[:12]) {
+			return parseCase{Status: "unassigned"}
+		}
 		want := *refCheckDigit13(c[:12])
 		if c[12:] != want {
 			fixed := c[:12] + want
@@ -283,38 +303,35 @@ func refParse(s string) parseCase {
 		}
 		return parseCase{Status: "valid", ISBN13: c}
 	case refIs10Shaped(c):
-		want := *refCheckDigit10(c[:9])
-		if c[9:] != want {
-			fixed := c[:9] + want
-			f13 := "978" + c[:9] + *refCheckDigit13("978" + c[:9])
-			return parseCase{Status: "check_digit", Given: c, Corrected: fixed, ISBN13: f13}
+		if !refAssigned(r, "978"+c[:9]) {
+			return parseCase{Status: "unassigned"}
 		}
+		want := *refCheckDigit10(c[:9])
 		f13 := "978" + c[:9] + *refCheckDigit13("978" + c[:9])
+		if c[9:] != want {
+			return parseCase{Status: "check_digit", Given: c, Corrected: c[:9] + want, ISBN13: f13}
+		}
 		return parseCase{Status: "valid", ISBN13: f13}
 	default:
 		return parseCase{Status: "not_isbn"}
 	}
 }
 
-func refTo13(s string) *string {
-	p := refParse(s)
+func refTo13(r *Ranges, s string) *string {
+	p := refParse(r, s)
 	if p.Status != "valid" {
 		return nil
 	}
 	return &p.ISBN13
 }
 
-func refTo10(s string) *string {
-	c := refClean(s)
-	switch {
-	case refValid10(c):
-		return &c
-	case refValid13(c) && strings.HasPrefix(c, "978"):
-		out := c[3:12] + *refCheckDigit10(c[3:12])
-		return &out
-	default:
+func refTo10(r *Ranges, s string) *string {
+	p := refParse(r, s)
+	if p.Status != "valid" || !strings.HasPrefix(p.ISBN13, "978") {
 		return nil
 	}
+	out := p.ISBN13[3:12] + *refCheckDigit10(p.ISBN13[3:12])
+	return &out
 }
 
 func refParts(r *Ranges, isbn13 string) (prefix, group, registrant, publication string) {
@@ -374,34 +391,25 @@ func refHyphenate(r *Ranges, s string) string {
 }
 
 func refDecode(r *Ranges, s string) *decodedISBN {
-	p := refParse(s)
+	p := refParse(r, s)
 	if p.Status != "valid" {
 		return nil
 	}
 	isbn13 := p.ISBN13
-	d := &decodedISBN{
-		ISBN13:     isbn13,
-		ISBN10:     refTo10(isbn13),
-		Hyphenated: isbn13,
-		Prefix:     isbn13[:3],
-		CheckDigit: isbn13[12:],
-		Language:   refLanguage(isbn13),
-	}
 	prefix, group, registrant, publication := refParts(r, isbn13)
-	if group == "" {
-		return d
+	return &decodedISBN{
+		ISBN13:      isbn13,
+		ISBN10:      refTo10(r, isbn13),
+		Hyphenated:  strings.Join([]string{prefix, group, registrant, publication, isbn13[12:]}, "-"),
+		Prefix:      prefix,
+		Group:       strPtr(group),
+		GroupName:   strPtr(r.Groups[prefix+"-"+group].Name),
+		Registrant:  strPtr(registrant),
+		Publication: strPtr(publication),
+		CheckDigit:  isbn13[12:],
+		Assigned:    true,
+		Language:    refLanguage(isbn13),
 	}
-	gName := r.Groups[prefix+"-"+group].Name
-	d.Group = strPtr(group)
-	d.GroupName = strPtr(gName)
-	if publication == "" {
-		return d
-	}
-	d.Assigned = true
-	d.Registrant = strPtr(registrant)
-	d.Publication = strPtr(publication)
-	d.Hyphenated = strings.Join([]string{prefix, group, registrant, publication, isbn13[12:]}, "-")
-	return d
 }
 
 var refLanguages = func() map[string]string {

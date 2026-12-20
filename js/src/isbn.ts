@@ -1,5 +1,3 @@
-import { CheckDigitError, InvalidISBNError } from "./errors.js";
-
 const LABEL_RE = /^[ \t\n\f\r]*isbn(?:-?1[03])?[ \t\n\f\r]*:?/i;
 const STRIP_RE = /[- \t\u00a0\u2010-\u2015\u2212]/g;
 const DIGITS_9_RE = /^[0-9]{9}$/;
@@ -110,17 +108,12 @@ export function checkDigit13(first12: string): string | null {
   return checkDigit13Unchecked(first12);
 }
 
-export function valid10(input: string): boolean {
-  const c = clean(input);
-  return isISBN10Shaped(c) && checkDigit10Unchecked(c.slice(0, 9)) === c.slice(9);
-}
-
-export function valid13(input: string): boolean {
-  const c = clean(input);
-  return isISBN13Shaped(c) && checkDigit13Unchecked(c.slice(0, 12)) === c.slice(12);
-}
-
-export function valid(input: string): boolean {
+/**
+ * Cleans the input and reports whether it is shaped like an ISBN-10 or a 978/979 ISBN-13 and ends
+ * in the right check digit. It never consults the range table, so it also accepts numbers the
+ * International ISBN Agency has not assigned, such as `979-0` ISMNs. Use `valid` for a real ISBN.
+ */
+export function validCheckDigit(input: string): boolean {
   const c = clean(input);
   if (isISBN13Shaped(c)) {
     return checkDigit13Unchecked(c.slice(0, 12)) === c.slice(12);
@@ -129,63 +122,6 @@ export function valid(input: string): boolean {
     return checkDigit10Unchecked(c.slice(0, 9)) === c.slice(9);
   }
   return false;
-}
-
-export function parse(input: string): string {
-  const c = clean(input);
-  if (isISBN13Shaped(c)) {
-    const first12 = c.slice(0, 12);
-    const want = checkDigit13Unchecked(first12);
-    if (c.slice(12) !== want) {
-      const corrected = `${first12}${want}`;
-      throw new CheckDigitError(c, corrected, corrected);
-    }
-    return c;
-  }
-  if (isISBN10Shaped(c)) {
-    const first9 = c.slice(0, 9);
-    const want = checkDigit10Unchecked(first9);
-    const prefix12 = `978${first9}`;
-    const isbn13 = `${prefix12}${checkDigit13Unchecked(prefix12)}`;
-    if (c.slice(9) !== want) {
-      const corrected = `${first9}${want}`;
-      throw new CheckDigitError(c, corrected, isbn13);
-    }
-    return isbn13;
-  }
-  throw new InvalidISBNError();
-}
-
-export function to13(input: string): string | null {
-  const c = clean(input);
-  if (isISBN13Shaped(c)) {
-    return checkDigit13Unchecked(c.slice(0, 12)) === c.slice(12) ? c : null;
-  }
-  if (isISBN10Shaped(c)) {
-    const first9 = c.slice(0, 9);
-    if (checkDigit10Unchecked(first9) !== c.slice(9)) {
-      return null;
-    }
-    const prefix12 = `978${first9}`;
-    return `${prefix12}${checkDigit13Unchecked(prefix12)}`;
-  }
-  return null;
-}
-
-export function to10(input: string): string | null {
-  const c = clean(input);
-  if (isISBN10Shaped(c) && checkDigit10Unchecked(c.slice(0, 9)) === c.slice(9)) {
-    return c;
-  }
-  if (
-    isISBN13Shaped(c) &&
-    c.startsWith("978") &&
-    checkDigit13Unchecked(c.slice(0, 12)) === c.slice(12)
-  ) {
-    const body9 = c.slice(3, 12);
-    return `${body9}${checkDigit10Unchecked(body9)}`;
-  }
-  return null;
 }
 
 export function language(input: string): string | null {

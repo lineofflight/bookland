@@ -31,7 +31,7 @@ public class ConformanceTests
     {
         var keys = Spec.EnumerateObject().Select(p => p.Name).Order().ToArray();
         Assert.Equal(
-            new[] { "check_digit_10", "check_digit_13", "clean", "decode", "groups", "hyphenate", "language", "parse", "to_10", "to_13", "valid", "valid_10", "valid_13" },
+            new[] { "check_digit_10", "check_digit_13", "clean", "decode", "groups", "hyphenate", "language", "parse", "to_10", "to_13", "valid", "valid_10", "valid_13", "valid_check_digit" },
             keys);
     }
 
@@ -65,6 +65,7 @@ public class ConformanceTests
     {
         var c = Case("valid_10", i);
         Assert.Equal(ExpectedBool(c), Isbn.Valid10(Input(c)));
+        Assert.Equal(ExpectedBool(c), Ranges.Default.Valid10(Input(c)));
     }
 
     [Theory]
@@ -73,6 +74,7 @@ public class ConformanceTests
     {
         var c = Case("valid_13", i);
         Assert.Equal(ExpectedBool(c), Isbn.Valid13(Input(c)));
+        Assert.Equal(ExpectedBool(c), Ranges.Default.Valid13(Input(c)));
     }
 
     [Theory]
@@ -81,6 +83,15 @@ public class ConformanceTests
     {
         var c = Case("valid", i);
         Assert.Equal(ExpectedBool(c), Isbn.Valid(Input(c)));
+        Assert.Equal(ExpectedBool(c), Ranges.Default.Valid(Input(c)));
+    }
+
+    [Theory]
+    [MemberData(nameof(Cases), "valid_check_digit")]
+    public void ValidCheckDigit(int i)
+    {
+        var c = Case("valid_check_digit", i);
+        Assert.Equal(ExpectedBool(c), Isbn.ValidCheckDigit(Input(c)));
     }
 
     [Theory]
@@ -98,6 +109,10 @@ public class ConformanceTests
                 break;
             case "not_isbn":
                 Assert.Throws<InvalidIsbnException>(() => Isbn.Parse(input));
+                break;
+            case "unassigned":
+                Assert.Throws<UnassignedIsbnException>(() => Isbn.Parse(input));
+                Assert.Throws<UnassignedIsbnException>(() => Ranges.Default.Parse(input));
                 break;
             case "check_digit":
                 var e = Assert.Throws<InvalidCheckDigitException>(() => Isbn.Parse(input));
@@ -117,6 +132,7 @@ public class ConformanceTests
     {
         var c = Case("to_13", i);
         Assert.Equal(ExpectedString(c), Isbn.To13(Input(c)));
+        Assert.Equal(ExpectedString(c), Ranges.Default.To13(Input(c)));
     }
 
     [Theory]
@@ -125,6 +141,7 @@ public class ConformanceTests
     {
         var c = Case("to_10", i);
         Assert.Equal(ExpectedString(c), Isbn.To10(Input(c)));
+        Assert.Equal(ExpectedString(c), Ranges.Default.To10(Input(c)));
     }
 
     [Theory]

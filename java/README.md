@@ -1,6 +1,6 @@
 # Bookland for Java
 
-Immutable, offline ISBN-10 and ISBN-13 library for Java 17+ and other JVM languages, including Kotlin, Scala, Clojure, and Android. Bookland has zero runtime dependencies and embeds a snapshot of the International ISBN Agency range table for offline hyphenation and structural decoding, with an explicit JSON loader when you want to supply a newer snapshot without mutating global state.
+Immutable, offline ISBN-10 and ISBN-13 library for Java 17+ and other JVM languages, including Kotlin, Scala, Clojure, and Android. Bookland has zero runtime dependencies and embeds a snapshot of the International ISBN Agency range table for offline validation, hyphenation, and structural decoding, with an explicit JSON loader when you want to supply a newer snapshot without mutating global state.
 
 For live book metadata, edition records, and library catalogue lookups, see [isbn.io](https://isbn.io).
 
@@ -12,14 +12,14 @@ Maven:
 <dependency>
   <groupId>io.github.lineofflight</groupId>
   <artifactId>bookland</artifactId>
-  <version>1.1.0</version>
+  <version>2.0.0</version>
 </dependency>
 ```
 
 Gradle:
 
 ```kotlin
-implementation("io.github.lineofflight:bookland:1.1.0")
+implementation("io.github.lineofflight:bookland:2.0.0")
 ```
 
 ## Usage
@@ -49,7 +49,19 @@ info.assigned();     // true
 info.language();     // "en"
 ```
 
-`Isbn` is a record. `isbn10`, `group`, `groupName`, `registrant`, `publication`, and `language` are `null` when absent, and `toString()` returns `isbn13`.
+`Isbn` is a record. `isbn10` and `language` are `null` when absent, and `toString()` returns `isbn13`. Only an ISBN in an assigned range decodes, so `assigned()` is always `true`.
+
+### Validation
+
+```java
+Bookland.valid("978-0-14-143951-8");            // true
+Bookland.valid10("0-8044-2957-x");              // true
+Bookland.valid13("9798886451740");              // true
+Bookland.valid("979-0-0065-0001-7");            // false, an ISMN
+Bookland.validCheckDigit("979-0-0065-0001-7");  // true
+```
+
+A number is valid only when it has the right check digit and falls in a range the International ISBN Agency has assigned. Unassigned numbers, such as `979-0` ISMNs for printed music, are not ISBNs. Validity therefore depends on the range snapshot: a number in a newly assigned range is invalid until you update the package or load a fresher `ranges.json`. `validCheckDigit` checks shape and check digit alone.
 
 ### Check Digits and Cleaning
 
@@ -57,13 +69,11 @@ info.language();     // "en"
 Bookland.clean("ISBN-10: 0-8044-2957-x");  // "080442957X"
 Bookland.checkDigit10("080442957");        // Optional[X]
 Bookland.checkDigit13("978014143951");     // Optional[8]
-Bookland.valid10("0-8044-2957-x");         // true
-Bookland.valid13("9798886451740");         // true
 ```
 
 ### Errors
 
-Bad check digits are never silently repaired. `Bookland.parse` throws `InvalidCheckDigitException` with `given()`, `corrected()`, and canonical `isbn13()`, or `InvalidIsbnException` when the input is not shaped like an ISBN. Both extend `BooklandException`, an unchecked exception.
+Bad check digits are never silently repaired. `Bookland.parse` throws `InvalidIsbnException` when the input is not shaped like an ISBN, `UnassignedIsbnException` when it is outside the assigned ranges, and `InvalidCheckDigitException` with `given()`, `corrected()`, and canonical `isbn13()` when it is inside one with the wrong check digit. A correction is therefore always a valid ISBN. All three extend `BooklandException`, an unchecked exception.
 
 ```java
 try {
@@ -73,6 +83,9 @@ try {
   e.corrected();  // "080442957X"
   e.isbn13();     // "9780804429573"
 }
+
+Bookland.parse("979-0-0065-0001-7");  // throws UnassignedIsbnException
+Bookland.parse("foucault");           // throws InvalidIsbnException
 ```
 
 ### Custom Range Snapshots
@@ -84,9 +97,13 @@ Ranges ranges = Ranges.fromFile(Path.of("/path/to/ranges.json"));
 ranges.serial();
 ranges.date();
 ranges.groups(); // [Group[prefix=978, group=0, name=English language], ...]
+ranges.valid("9780141439518");
+ranges.parse("0141439513");
 ranges.hyphenate("9780141439518");
 ranges.decode("9780141439518");
 ```
+
+A `Ranges` value has the same `valid`, `valid10`, `valid13`, `parse`, `to13`, `to10`, `hyphenate`, and `decode` as `Bookland`, using its own table.
 
 `Ranges.fromJson` throws `BooklandException` for an invalid payload, and `Ranges.fromFile` also throws `IOException` when the file cannot be read.
 

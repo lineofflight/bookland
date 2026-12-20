@@ -11,6 +11,17 @@ export class InvalidISBNError extends BooklandError {
   }
 }
 
+/**
+ * The input is shaped like an ISBN but lies outside the ranges the International ISBN Agency has
+ * assigned, so it is not an ISBN. `979-0` ISMNs for printed music are the common case.
+ */
+export class UnassignedISBNError extends BooklandError {
+  constructor(message = "unassigned ISBN") {
+    super(message);
+  }
+}
+
+/** The input is in an assigned range, but its final character is not the right check digit. */
 export class CheckDigitError extends BooklandError {
   readonly given: string;
   readonly corrected: string;

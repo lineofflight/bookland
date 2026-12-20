@@ -8,6 +8,7 @@ use LineOfFlight\Bookland\Bookland;
 use LineOfFlight\Bookland\InvalidCheckDigitException;
 use LineOfFlight\Bookland\InvalidIsbnException;
 use LineOfFlight\Bookland\Ranges;
+use LineOfFlight\Bookland\UnassignedIsbnException;
 use PHPUnit\Framework\TestCase;
 
 final class ConformanceTest extends TestCase
@@ -19,6 +20,7 @@ final class ConformanceTest extends TestCase
         'valid_10',
         'valid_13',
         'valid',
+        'valid_check_digit',
         'parse',
         'to_13',
         'to_10',
@@ -106,6 +108,7 @@ final class ConformanceTest extends TestCase
             $input = self::stringField($case, 'input');
             $expected = self::boolField($case, 'expected');
             self::assertSame($expected, Bookland::valid10($input), sprintf('valid_10[%d] (%s)', $idx, json_encode($input)));
+            self::assertSame($expected, Ranges::default()->valid10($input));
         }
     }
 
@@ -115,6 +118,7 @@ final class ConformanceTest extends TestCase
             $input = self::stringField($case, 'input');
             $expected = self::boolField($case, 'expected');
             self::assertSame($expected, Bookland::valid13($input), sprintf('valid_13[%d] (%s)', $idx, json_encode($input)));
+            self::assertSame($expected, Ranges::default()->valid13($input));
         }
     }
 
@@ -124,6 +128,20 @@ final class ConformanceTest extends TestCase
             $input = self::stringField($case, 'input');
             $expected = self::boolField($case, 'expected');
             self::assertSame($expected, Bookland::valid($input), sprintf('valid[%d] (%s)', $idx, json_encode($input)));
+            self::assertSame($expected, Ranges::default()->valid($input));
+        }
+    }
+
+    public function testValidCheckDigit(): void
+    {
+        foreach (self::suite()['valid_check_digit'] as $idx => $case) {
+            $input = self::stringField($case, 'input');
+            $expected = self::boolField($case, 'expected');
+            self::assertSame(
+                $expected,
+                Bookland::validCheckDigit($input),
+                sprintf('valid_check_digit[%d] (%s)', $idx, json_encode($input)),
+            );
         }
     }
 
@@ -137,11 +155,19 @@ final class ConformanceTest extends TestCase
             if ($status === 'valid') {
                 $expected = self::stringField($case, 'isbn13');
                 self::assertSame($expected, Bookland::parse($input), $context);
+                self::assertSame($expected, Ranges::default()->parse($input), $context);
             } elseif ($status === 'not_isbn') {
                 try {
                     Bookland::parse($input);
                     self::fail('Expected InvalidIsbnException for ' . $context);
                 } catch (InvalidIsbnException) {
+                    self::addToAssertionCount(1);
+                }
+            } elseif ($status === 'unassigned') {
+                try {
+                    Bookland::parse($input);
+                    self::fail('Expected UnassignedIsbnException for ' . $context);
+                } catch (UnassignedIsbnException) {
                     self::addToAssertionCount(1);
                 }
             } elseif ($status === 'check_digit') {
@@ -165,6 +191,7 @@ final class ConformanceTest extends TestCase
             $input = self::stringField($case, 'input');
             $expected = self::nullableStringField($case, 'expected');
             self::assertSame($expected, Bookland::to13($input), sprintf('to_13[%d] (%s)', $idx, json_encode($input)));
+            self::assertSame($expected, Ranges::default()->to13($input));
         }
     }
 
@@ -174,6 +201,7 @@ final class ConformanceTest extends TestCase
             $input = self::stringField($case, 'input');
             $expected = self::nullableStringField($case, 'expected');
             self::assertSame($expected, Bookland::to10($input), sprintf('to_10[%d] (%s)', $idx, json_encode($input)));
+            self::assertSame($expected, Ranges::default()->to10($input));
         }
     }
 

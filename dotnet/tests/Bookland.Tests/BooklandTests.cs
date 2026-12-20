@@ -58,13 +58,14 @@ public class BooklandTests
     }
 
     [Fact]
-    public void UnassignedFormatsPlain()
+    public void UnassignedIsNotAnIsbn()
     {
-        var isbn = Isbn.Parse("9786270000001");
+        var e = Assert.Throws<UnassignedIsbnException>(() => Isbn.Parse("9786270000001"));
 
-        Assert.False(isbn.Assigned);
-        Assert.Equal("9786270000001", isbn.Format(hyphenated: true));
-        Assert.Equal("6270000009", isbn.To10(hyphenated: true));
+        Assert.Equal("Unassigned ISBN: \"9786270000001\"", e.Message);
+        Assert.IsNotAssignableFrom<InvalidIsbnException>(e);
+        Assert.Null(Isbn.Decode("9786270000001"));
+        Assert.Equal("9786270000001", Isbn.Hyphenate("9786270000001"));
     }
 
     [Fact]
@@ -81,6 +82,7 @@ public class BooklandTests
     {
         Assert.IsAssignableFrom<BooklandException>(Assert.ThrowsAny<Exception>(() => Isbn.Parse("foucault")));
         Assert.IsAssignableFrom<BooklandException>(Assert.ThrowsAny<Exception>(() => Isbn.Parse("0141439510")));
+        Assert.IsAssignableFrom<BooklandException>(Assert.ThrowsAny<Exception>(() => Isbn.Parse("9790006500017")));
     }
 
     [Fact]
@@ -89,6 +91,8 @@ public class BooklandTests
         Assert.Throws<ArgumentNullException>(() => Isbn.Clean(null!));
         Assert.Throws<ArgumentNullException>(() => Isbn.Parse(null!));
         Assert.Throws<ArgumentNullException>(() => Isbn.Hyphenate(null!));
+        Assert.Throws<ArgumentNullException>(() => Ranges.Default.Parse(null!));
+        Assert.False(Isbn.ValidCheckDigit(null));
         Assert.False(Isbn.Valid(null));
         Assert.False(Isbn.Valid10(null));
         Assert.False(Isbn.Valid13(null));
@@ -174,6 +178,53 @@ public class BooklandTests
     }
 
     [Fact]
+    public void ValidityFollowsRanges()
+    {
+        var custom = Ranges.FromJson(CustomJson);
+
+        // 978-3 is assigned in the default ranges but absent from the custom groups.
+        const string German13 = "9783161484100";
+        const string German10 = "316148410X";
+        Assert.True(Isbn.Valid(German13));
+        Assert.True(Isbn.Valid13(German13));
+        Assert.True(Isbn.Valid10(German10));
+        Assert.False(custom.Valid(German13));
+        Assert.False(custom.Valid(German10));
+        Assert.False(custom.Valid13(German13));
+        Assert.False(custom.Valid10(German10));
+        Assert.False(Isbn.Valid(German13, custom));
+        Assert.False(Isbn.Valid13(German13, custom));
+        Assert.False(Isbn.Valid10(German10, custom));
+        Assert.True(Isbn.ValidCheckDigit(German13));
+        Assert.True(Isbn.ValidCheckDigit(German10));
+        Assert.Throws<UnassignedIsbnException>(() => custom.Parse(German13));
+        Assert.Throws<UnassignedIsbnException>(() => Isbn.Parse(German10, custom));
+        Assert.Null(custom.To13(German10));
+        Assert.Null(custom.To10(German13));
+        Assert.Null(custom.Decode(German13));
+        Assert.Null(Isbn.To13(German10, custom));
+        Assert.Null(Isbn.To10(German13, custom));
+        Assert.Null(Isbn.Decode(German13, custom));
+
+        // 978-0 is assigned in both.
+        Assert.Equal("9780141439518", custom.Parse("0141439513").Isbn13);
+        Assert.True(custom.Valid("9780141439518"));
+        Assert.True(custom.Valid13("9780141439518"));
+        Assert.True(custom.Valid10("0141439513"));
+        Assert.False(custom.Valid10("9780141439518"));
+        Assert.False(custom.Valid13("0141439513"));
+        Assert.Equal("9780141439518", custom.To13("0141439513"));
+        Assert.Equal("0141439513", custom.To10("9780141439518"));
+        Assert.Equal("9780141439518", custom.Parse("9780141439518").Isbn13);
+        Assert.Equal("9780141439518", Assert.Throws<InvalidCheckDigitException>(() => custom.Parse("9780141439510")).Corrected);
+        Assert.Throws<InvalidIsbnException>(() => custom.Parse("foucault"));
+
+        // A wrong check digit outside the ranges is unassigned: no correction makes it an ISBN.
+        Assert.Throws<UnassignedIsbnException>(() => Isbn.Parse("9790006500018"));
+        Assert.Throws<UnassignedIsbnException>(() => custom.Parse("9783161484109"));
+    }
+
+    [Fact]
     public void GroupsAreListedInOrder()
     {
         Assert.Equal([new RegistrationGroup("978", "0", "Custom group")], Ranges.FromJson(CustomJson).Groups());
@@ -220,7 +271,7 @@ public class BooklandTests
         Assert.Equal(string.Empty, ranges.Serial);
         Assert.Equal(string.Empty, ranges.Date);
         Assert.Equal("9780141439518", ranges.Hyphenate("9780141439518"));
-        Assert.Equal("0", ranges.Decode("9780141439518")!.Group);
+        Assert.Null(ranges.Decode("9780141439518"));
     }
 
     [Theory]

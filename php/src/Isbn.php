@@ -6,6 +6,11 @@ namespace LineOfFlight\Bookland;
 
 use Stringable;
 
+/**
+ * A decoded ISBN. Only an ISBN in an assigned range decodes, so on a decoded
+ * value `assigned` is always true and only `isbn10` (979 prefixes) and
+ * `language` (multilingual groups) can be null.
+ */
 final readonly class Isbn implements Stringable
 {
     /**
@@ -25,10 +30,15 @@ final readonly class Isbn implements Stringable
         public ?string $language,
     ) {}
 
+    /**
+     * @throws InvalidIsbnException when the input is not shaped like an ISBN
+     * @throws UnassignedIsbnException when it is outside the assigned ranges
+     * @throws InvalidCheckDigitException when it is inside one with the wrong check digit
+     */
     public static function parse(string $input, ?Ranges $ranges = null): self
     {
-        $isbn13 = Bookland::parse($input);
-        $decoded = ($ranges ?? Ranges::default())->decode($isbn13);
+        $ranges ??= Ranges::default();
+        $decoded = $ranges->decode($ranges->parse($input));
         if ($decoded === null) {
             throw new InvalidIsbnException(sprintf('Invalid ISBN: %s', $input));
         }

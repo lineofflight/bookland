@@ -15,9 +15,11 @@ import {
   Ranges,
   to10,
   to13,
+  UnassignedISBNError,
   valid,
   valid10,
   valid13,
+  validCheckDigit,
 } from "../dist/index.js";
 
 /**
@@ -26,7 +28,7 @@ import {
  * @typedef {{ input: string, expected: boolean }} BoolCase
  * @typedef {{
  *   input: string,
- *   status: "valid" | "not_isbn" | "check_digit",
+ *   status: "valid" | "not_isbn" | "unassigned" | "check_digit",
  *   isbn13?: string,
  *   given?: string,
  *   corrected?: string
@@ -52,6 +54,7 @@ import {
  *   valid_10: BoolCase[],
  *   valid_13: BoolCase[],
  *   valid: BoolCase[],
+ *   valid_check_digit: BoolCase[],
  *   parse: ParseCase[],
  *   to_13: NullableStringCase[],
  *   to_10: NullableStringCase[],
@@ -61,6 +64,8 @@ import {
  *   groups: NullableStringCase[]
  * }} ConformanceSuite
  */
+
+const DEFAULT = Ranges.default();
 
 const SPEC_URL = new URL("../../spec/tests.json", import.meta.url);
 /** @type {ConformanceSuite} */
@@ -73,6 +78,7 @@ const EXPECTED_SECTIONS = [
   "valid_10",
   "valid_13",
   "valid",
+  "valid_check_digit",
   "parse",
   "to_13",
   "to_10",
@@ -119,18 +125,31 @@ describe("spec/tests.json conformance suite", () => {
   it("passes valid_10", () => {
     for (const tc of SUITE.valid_10) {
       assert.strictEqual(valid10(tc.input), tc.expected, `valid10(${JSON.stringify(tc.input)})`);
+      assert.strictEqual(DEFAULT.valid10(tc.input), tc.expected);
     }
   });
 
   it("passes valid_13", () => {
     for (const tc of SUITE.valid_13) {
       assert.strictEqual(valid13(tc.input), tc.expected, `valid13(${JSON.stringify(tc.input)})`);
+      assert.strictEqual(DEFAULT.valid13(tc.input), tc.expected);
     }
   });
 
   it("passes valid", () => {
     for (const tc of SUITE.valid) {
       assert.strictEqual(valid(tc.input), tc.expected, `valid(${JSON.stringify(tc.input)})`);
+      assert.strictEqual(DEFAULT.valid(tc.input), tc.expected);
+    }
+  });
+
+  it("passes valid_check_digit", () => {
+    for (const tc of SUITE.valid_check_digit) {
+      assert.strictEqual(
+        validCheckDigit(tc.input),
+        tc.expected,
+        `validCheckDigit(${JSON.stringify(tc.input)})`,
+      );
     }
   });
 
@@ -138,6 +157,18 @@ describe("spec/tests.json conformance suite", () => {
     for (const tc of SUITE.parse) {
       if (tc.status === "valid") {
         assert.strictEqual(parse(tc.input), tc.isbn13, `parse(${JSON.stringify(tc.input)})`);
+        assert.strictEqual(DEFAULT.parse(tc.input), tc.isbn13);
+      } else if (tc.status === "unassigned") {
+        for (const fn of [parse, (/** @type {string} */ s) => DEFAULT.parse(s)]) {
+          assert.throws(
+            () => fn(tc.input),
+            (err) =>
+              err instanceof UnassignedISBNError &&
+              err instanceof BooklandError &&
+              !(err instanceof InvalidISBNError),
+            `parse(${JSON.stringify(tc.input)}) expected UnassignedISBNError`,
+          );
+        }
       } else if (tc.status === "not_isbn") {
         assert.throws(
           () => parse(tc.input),
@@ -167,12 +198,14 @@ describe("spec/tests.json conformance suite", () => {
   it("passes to_13", () => {
     for (const tc of SUITE.to_13) {
       assert.strictEqual(to13(tc.input), tc.expected, `to13(${JSON.stringify(tc.input)})`);
+      assert.strictEqual(DEFAULT.to13(tc.input), tc.expected);
     }
   });
 
   it("passes to_10", () => {
     for (const tc of SUITE.to_10) {
       assert.strictEqual(to10(tc.input), tc.expected, `to10(${JSON.stringify(tc.input)})`);
+      assert.strictEqual(DEFAULT.to10(tc.input), tc.expected);
     }
   });
 

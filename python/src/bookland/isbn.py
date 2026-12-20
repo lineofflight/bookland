@@ -4,8 +4,6 @@ import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from .errors import InvalidCheckDigitError, InvalidISBNError
-
 if TYPE_CHECKING:
     from .ranges import Ranges
 
@@ -138,66 +136,46 @@ def check_digit_13(first12: str) -> str | None:
     return _check_digit_13_unchecked(first12)
 
 
-def valid_10(s: str) -> bool:
-    """Report whether s cleans to a valid ISBN-10."""
+def valid_check_digit(s: str) -> bool:
+    """Report whether s cleans to an ISBN-10 or 978/979 ISBN-13 shape with the right check digit.
+
+    Never consults the range table, so it also accepts numbers the International
+    ISBN Agency has not assigned, such as 979-0 ISMNs. Use valid for a real ISBN.
+    """
     if not isinstance(s, str):
         return False
     cleaned = clean(s)
+    if _is_isbn13_shaped(cleaned):
+        return _check_digit_13_unchecked(cleaned[:12]) == cleaned[12]
     return (
         _is_isbn10_shaped(cleaned)
         and _check_digit_10_unchecked(cleaned[:9]) == cleaned[9]
     )
 
 
-def valid_13(s: str) -> bool:
-    """Report whether s cleans to a valid 978 or 979 ISBN-13."""
-    if not isinstance(s, str):
-        return False
-    cleaned = clean(s)
-    return (
-        _is_isbn13_shaped(cleaned)
-        and _check_digit_13_unchecked(cleaned[:12]) == cleaned[12]
-    )
+def valid_10(s: str, *, ranges: Ranges | None = None) -> bool:
+    """Report whether s is a valid ISBN-10: right check digit, in an assigned range."""
+    return _resolve_ranges(ranges).valid_10(s)
 
 
-def valid(s: str) -> bool:
-    """Report whether s cleans to a valid ISBN-10 or ISBN-13."""
-    return to_13(s) is not None
+def valid_13(s: str, *, ranges: Ranges | None = None) -> bool:
+    """Report whether s is a valid 978/979 ISBN-13: right check digit, in an assigned range."""
+    return _resolve_ranges(ranges).valid_13(s)
 
 
-def to_13(s: str) -> str | None:
+def valid(s: str, *, ranges: Ranges | None = None) -> bool:
+    """Report whether s is a valid ISBN-10 or ISBN-13: right check digit, in an assigned range."""
+    return _resolve_ranges(ranges).valid(s)
+
+
+def to_13(s: str, *, ranges: Ranges | None = None) -> str | None:
     """Validate s and return its canonical 13-digit ISBN-13, or None."""
-    if not isinstance(s, str):
-        return None
-    cleaned = clean(s)
-    if _is_isbn13_shaped(cleaned):
-        return (
-            cleaned if _check_digit_13_unchecked(cleaned[:12]) == cleaned[12] else None
-        )
-    if _is_isbn10_shaped(cleaned):
-        first9 = cleaned[:9]
-        if _check_digit_10_unchecked(first9) != cleaned[9]:
-            return None
-        prefix12 = f"978{first9}"
-        return f"{prefix12}{_check_digit_13_unchecked(prefix12)}"
-    return None
+    return _resolve_ranges(ranges).to_13(s)
 
 
-def to_10(s: str) -> str | None:
+def to_10(s: str, *, ranges: Ranges | None = None) -> str | None:
     """Validate s and return its 10-character ISBN-10 (for 978 prefixes), or None."""
-    if not isinstance(s, str):
-        return None
-    cleaned = clean(s)
-    if _is_isbn10_shaped(cleaned):
-        return cleaned if _check_digit_10_unchecked(cleaned[:9]) == cleaned[9] else None
-    if (
-        _is_isbn13_shaped(cleaned)
-        and cleaned.startswith("978")
-        and _check_digit_13_unchecked(cleaned[:12]) == cleaned[12]
-    ):
-        first9 = cleaned[3:12]
-        return f"{first9}{_check_digit_10_unchecked(first9)}"
-    return None
+    return _resolve_ranges(ranges).to_10(s)
 
 
 def language(s: str) -> str | None:
@@ -216,39 +194,6 @@ def language(s: str) -> str | None:
         or _LANGUAGE_PREFIXES.get(prefix12[:5])
         or _LANGUAGE_PREFIXES.get(prefix12[:4])
     )
-
-
-def _parse_canonical_13(s: str) -> str:
-    if not isinstance(s, str):
-        msg = f"invalid ISBN: {s!r}"
-        raise InvalidISBNError(msg)
-    cleaned = clean(s)
-    if _is_isbn13_shaped(cleaned):
-        first12 = cleaned[:12]
-        expected13 = _check_digit_13_unchecked(first12)
-        if cleaned[12] != expected13:
-            corrected13 = f"{first12}{expected13}"
-            raise InvalidCheckDigitError(
-                given=cleaned,
-                corrected=corrected13,
-                isbn13=corrected13,
-            )
-        return cleaned
-    if _is_isbn10_shaped(cleaned):
-        first9 = cleaned[:9]
-        expected10 = _check_digit_10_unchecked(first9)
-        prefix12 = f"978{first9}"
-        isbn13 = f"{prefix12}{_check_digit_13_unchecked(prefix12)}"
-        if cleaned[9] != expected10:
-            corrected10 = f"{first9}{expected10}"
-            raise InvalidCheckDigitError(
-                given=cleaned,
-                corrected=corrected10,
-                isbn13=isbn13,
-            )
-        return isbn13
-    msg = f"invalid ISBN: {s!r}"
-    raise InvalidISBNError(msg)
 
 
 @dataclass(frozen=True, slots=True)
@@ -270,7 +215,10 @@ class ISBN:
 
     @property
     def assigned(self) -> bool:
-        """Report whether both registration group and registrant ranges matched."""
+        """Report whether both registration group and registrant ranges matched.
+
+        Always True for an ISBN returned by parse or decode, which reject unassigned numbers.
+        """
         return (
             self.group is not None
             and self.registrant is not None
@@ -308,10 +256,13 @@ class ISBN:
 
 
 def parse(s: str, *, ranges: Ranges | None = None) -> ISBN:
-    """Parse s into an immutable ISBN, raising InvalidISBNError or InvalidCheckDigitError."""
-    resolved = _resolve_ranges(ranges)
-    isbn13 = _parse_canonical_13(s)
-    return resolved._decode_canonical(isbn13)
+    """Parse s into an immutable ISBN.
+
+    Raises InvalidISBNError when s is not shaped like an ISBN, UnassignedISBNError
+    when it is outside the assigned ranges, and InvalidCheckDigitError when it is
+    inside one with the wrong check digit.
+    """
+    return _resolve_ranges(ranges).parse(s)
 
 
 def hyphenate(s: str, *, ranges: Ranges | None = None) -> str:

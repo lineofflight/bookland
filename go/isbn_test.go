@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/lineofflight/bookland/go"
+	"github.com/lineofflight/bookland/go/v2"
 )
 
 func TestHyphenateAndLanguageIgnoreCheckDigit(t *testing.T) {

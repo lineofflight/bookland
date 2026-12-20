@@ -1,8 +1,8 @@
 package io.github.lineofflight.bookland;
 
 /**
- * Thrown when an input is shaped like an ISBN-10 or a {@code 978}/{@code 979} ISBN-13 but its check
- * digit is wrong.
+ * Thrown when an input is an ISBN-10 or ISBN-13 inside an assigned range but its check digit is
+ * wrong. The correction is therefore always a valid ISBN.
  */
 public class InvalidCheckDigitException extends BooklandException {
   private static final long serialVersionUID = 1L;

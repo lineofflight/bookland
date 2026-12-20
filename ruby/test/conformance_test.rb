@@ -15,6 +15,7 @@ class ConformanceTest < Minitest::Test
     valid_10
     valid_13
     valid
+    valid_check_digit
     parse
     to_13
     to_10
@@ -68,22 +69,38 @@ class ConformanceTest < Minitest::Test
 
   def test_valid_10
     SUITE.fetch("valid_10").each do |tc|
-      assert_equal tc.fetch("expected"), Bookland::ISBN.valid_10?(tc.fetch("input")),
-        "valid_10?(#{tc["input"].inspect})"
+      input = tc.fetch("input")
+      expected = tc.fetch("expected")
+
+      assert_equal expected, Bookland::ISBN.valid_10?(input), "ISBN.valid_10?(#{input.inspect})"
+      assert_equal expected, Bookland::Ranges.default.valid_10?(input), "Ranges#valid_10?(#{input.inspect})"
     end
   end
 
   def test_valid_13
     SUITE.fetch("valid_13").each do |tc|
-      assert_equal tc.fetch("expected"), Bookland::ISBN.valid_13?(tc.fetch("input")),
-        "valid_13?(#{tc["input"].inspect})"
+      input = tc.fetch("input")
+      expected = tc.fetch("expected")
+
+      assert_equal expected, Bookland::ISBN.valid_13?(input), "ISBN.valid_13?(#{input.inspect})"
+      assert_equal expected, Bookland::Ranges.default.valid_13?(input), "Ranges#valid_13?(#{input.inspect})"
     end
   end
 
   def test_valid
     SUITE.fetch("valid").each do |tc|
-      assert_equal tc.fetch("expected"), Bookland::ISBN.valid?(tc.fetch("input")),
-        "valid?(#{tc["input"].inspect})"
+      input = tc.fetch("input")
+      expected = tc.fetch("expected")
+
+      assert_equal expected, Bookland::ISBN.valid?(input), "ISBN.valid?(#{input.inspect})"
+      assert_equal expected, Bookland::Ranges.default.valid?(input), "Ranges#valid?(#{input.inspect})"
+    end
+  end
+
+  def test_valid_check_digit
+    SUITE.fetch("valid_check_digit").each do |tc|
+      assert_equal tc.fetch("expected"), Bookland::ISBN.valid_check_digit?(tc.fetch("input")),
+        "valid_check_digit?(#{tc["input"].inspect})"
     end
   end
 
@@ -92,7 +109,7 @@ class ConformanceTest < Minitest::Test
       input = tc.fetch("input")
       case tc.fetch("status")
       when "valid"
-        [Bookland.parse(input), Bookland::ISBN.parse(input)].each do |isbn|
+        [Bookland.parse(input), Bookland::ISBN.parse(input), Bookland::Ranges.default.parse(input)].each do |isbn|
           assert_instance_of Bookland::ISBN, isbn
           assert_equal tc.fetch("isbn13"), isbn.isbn13, "parse(#{input.inspect}).isbn13"
           assert_equal tc.fetch("isbn13"), isbn.to_s, "parse(#{input.inspect}).to_s"
@@ -100,6 +117,12 @@ class ConformanceTest < Minitest::Test
       when "not_isbn"
         assert_raises(Bookland::InvalidISBN, "parse(#{input.inspect})") { Bookland.parse(input) }
         assert_raises(Bookland::InvalidISBN, "ISBN.parse(#{input.inspect})") { Bookland::ISBN.parse(input) }
+      when "unassigned"
+        assert_raises(Bookland::UnassignedISBN, "parse(#{input.inspect})") { Bookland.parse(input) }
+        assert_raises(Bookland::UnassignedISBN, "ISBN.parse(#{input.inspect})") { Bookland::ISBN.parse(input) }
+        assert_raises(Bookland::UnassignedISBN, "Ranges#parse(#{input.inspect})") do
+          Bookland::Ranges.default.parse(input)
+        end
       when "check_digit"
         err = assert_raises(Bookland::InvalidCheckDigit, "parse(#{input.inspect})") { Bookland.parse(input) }
         assert_equal tc.fetch("given"), err.given

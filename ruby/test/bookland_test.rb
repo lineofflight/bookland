@@ -25,7 +25,7 @@ class BooklandTest < Minitest::Test
   JSON
 
   def test_version
-    assert_match(/\A4\.\d+\.\d+\z/, Bookland::VERSION)
+    assert_match(/\A5\.\d+\.\d+\z/, Bookland::VERSION)
     assert_predicate Bookland::VERSION, :frozen?
   end
 
@@ -83,27 +83,14 @@ class BooklandTest < Minitest::Test
     assert_equal "979-10-375-0000-7", isbn_979.to_s(hyphenated: true)
     assert_nil isbn_979.to_10
     assert_nil isbn_979.to_10(hyphenated: true)
-
-    unassigned_reg = Bookland.parse("9786270000001")
-
-    refute_predicate unassigned_reg, :assigned?
-    assert_equal "9786270000001", unassigned_reg.to_s(hyphenated: true)
-    assert_equal "6270000009", unassigned_reg.to_10
-    assert_equal "6270000009", unassigned_reg.to_10(hyphenated: true)
-
-    unassigned_grp = Bookland.parse("9786990000008")
-
-    refute_predicate unassigned_grp, :assigned?
-    assert_nil unassigned_grp.group
-    assert_nil unassigned_grp.group_name
-    assert_equal "9786990000008", unassigned_grp.to_s(hyphenated: true)
-    assert_equal "6990000007", unassigned_grp.to_10(hyphenated: true)
   end
 
   def test_error_hierarchy_and_attributes
     assert_operator Bookland::Error, :<, StandardError
     assert_operator Bookland::InvalidISBN, :<, Bookland::Error
     assert_operator Bookland::InvalidCheckDigit, :<, Bookland::Error
+    assert_operator Bookland::UnassignedISBN, :<, Bookland::Error
+    refute_operator Bookland::UnassignedISBN, :<, Bookland::InvalidISBN
 
     err = assert_raises(Bookland::InvalidCheckDigit) { Bookland.parse("0-8044-2957-3") }
     assert_kind_of Bookland::Error, err
@@ -115,6 +102,12 @@ class BooklandTest < Minitest::Test
     assert_predicate err.isbn13, :frozen?
     assert_includes err.message, "0804429573"
     assert_includes err.message, "080442957X"
+
+    # Unassigned registrant, unassigned group, and an unassigned number with a wrong check digit.
+    ["9786270000001", "9786990000008", "9790006500018"].each do |input|
+      unassigned = assert_raises(Bookland::UnassignedISBN, input) { Bookland.parse(input) }
+      assert_includes unassigned.message, input
+    end
   end
 
   def test_ranges_default_is_lazy_loaded_and_deeply_frozen
@@ -122,7 +115,7 @@ class BooklandTest < Minitest::Test
     script = <<~RUBY
       require "bookland"
       abort "loaded eagerly" unless Bookland::Ranges.instance_variable_get(:@default).nil?
-      abort "valid? loaded ranges" unless Bookland::ISBN.valid?("9780141439518") && Bookland::Ranges.instance_variable_get(:@default).nil?
+      abort "valid_check_digit? loaded ranges" unless Bookland::ISBN.valid_check_digit?("9780141439518") && Bookland::Ranges.instance_variable_get(:@default).nil?
       abort "language loaded ranges" unless Bookland::ISBN.language("9780141439518") == "en" && Bookland::Ranges.instance_variable_get(:@default).nil?
       r1 = Bookland::Ranges.default
       r2 = Bookland::Ranges.default
@@ -180,7 +173,52 @@ class BooklandTest < Minitest::Test
     assert_same default_before, Bookland::Ranges.default
     assert_equal default_serial, Bookland::Ranges.default.serial
     assert_equal "978-0-14-143951-8", Bookland::ISBN.hyphenate("9780141439518")
-    refute_predicate Bookland.parse("9786990000008"), :assigned?
+    assert_raises(Bookland::UnassignedISBN) { Bookland.parse("9786990000008") }
+  end
+
+  def test_validity_follows_ranges
+    custom = Bookland::Ranges.from_json(CUSTOM_RANGES_JSON)
+
+    # 978-3 is assigned in Ranges.default but absent from the custom groups.
+    german13 = "9783161484100"
+    german10 = "316148410X"
+
+    assert Bookland::ISBN.valid?(german13)
+    assert Bookland::ISBN.valid_13?(german13)
+    assert Bookland::ISBN.valid_10?(german10)
+    assert_equal german10, Bookland.parse(german13).to_10
+
+    refute custom.valid?(german13)
+    refute custom.valid?(german10)
+    refute custom.valid_13?(german13)
+    refute custom.valid_10?(german10)
+    refute Bookland::ISBN.valid?(german13, ranges: custom)
+    refute Bookland::ISBN.valid_13?(german13, ranges: custom)
+    refute Bookland::ISBN.valid_10?(german10, ranges: custom)
+    assert_raises(Bookland::UnassignedISBN) { custom.parse(german13) }
+    assert_raises(Bookland::UnassignedISBN) { custom.parse(german10) }
+    assert_raises(Bookland::UnassignedISBN) { Bookland.parse(german13, ranges: custom) }
+    assert_raises(Bookland::UnassignedISBN) { custom.parse("9783161484101") }
+    assert_nil custom.decode(german13)
+    assert_nil custom.decode(german10)
+
+    assert Bookland::ISBN.valid_check_digit?(german13)
+    assert Bookland::ISBN.valid_check_digit?(german10)
+
+    # 978-0 is assigned in both.
+    assert custom.valid?("9780141439518")
+    assert custom.valid_13?("9780141439518")
+    assert custom.valid_10?("0141439513")
+    refute custom.valid_10?("9780141439518")
+    refute custom.valid_13?("0141439513")
+    assert_equal "9780141439518", custom.parse("0141439513").to_s
+    assert_equal "0141439513", custom.parse("9780141439518").to_10
+    assert_equal custom.parse("0141439513"), custom.decode("9780141439518")
+
+    err = assert_raises(Bookland::InvalidCheckDigit) { custom.parse("9780141439510") }
+    assert_equal "9780141439518", err.corrected
+    assert_nil custom.decode("9780141439510")
+    refute custom.valid?("9780141439510")
   end
 
   def test_groups
@@ -212,6 +250,12 @@ class BooklandTest < Minitest::Test
     assert_raises(TypeError) { Bookland::ISBN.clean(nil) }
     assert_raises(TypeError) { Bookland.parse("9780141439518", ranges: nil) }
     assert_raises(TypeError) { Bookland::ISBN.hyphenate("9780141439518", ranges: nil) }
+    assert_raises(TypeError) { Bookland::ISBN.valid?("9780141439518", ranges: nil) }
+    assert_raises(TypeError) { Bookland::ISBN.valid_10?("0141439513", ranges: nil) }
+    assert_raises(TypeError) { Bookland::ISBN.valid_13?("9780141439518", ranges: nil) }
+    refute Bookland::ISBN.valid_check_digit?(nil)
+    refute Bookland::Ranges.default.valid?(nil)
+    assert_raises(Bookland::InvalidISBN) { Bookland::Ranges.default.parse(nil) }
 
     assert_raises(TypeError) { Bookland::Ranges.from_json(nil) }
     assert_raises(JSON::ParserError) { Bookland::Ranges.from_json("") }
