@@ -104,6 +104,8 @@ A `MAJOR` or `MINOR` release starts in the package manifest for the seven packag
 
 Release tags are `<lang>/vX.Y.Z` (`go`, `ruby`, `python`, `js`, `rust`, `elixir`, `java`, `dotnet`) and root `vX.Y.Z` for PHP. Pushing a tag runs `publish.yml`, which checks the tag against the manifest, tests, and publishes with OIDC trusted publishing, except Java, which deploys to Maven Central with the `MAVEN_USERNAME`, `MAVEN_PASSWORD`, `GPG_PRIVATE_KEY`, and `GPG_PASSPHRASE` secrets.
 
+The nightly `update-ranges.yml` pushes its tags with `GITHUB_TOKEN`, which starts no workflows, so it then dispatches `publish.yml` on each tag ref. Never call `publish.yml` as a reusable workflow: the PyPI, npm, crates.io, and Hex trusted publishers are bound to `publish.yml` and reject tokens from a calling workflow.
+
 ## Conventions
 
 - Changelog: add user-facing changes to `CHANGELOG.md` under `Unreleased`, and date the entry on release. Range refreshes aren't listed.
