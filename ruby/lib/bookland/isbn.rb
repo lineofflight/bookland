@@ -175,8 +175,8 @@ module Bookland
         raise InvalidISBN, "invalid ISBN: #{input.inspect}"
       end
 
-      isbn = ranges.send(:decode_canonical, isbn13) #: ISBN
-      raise UnassignedISBN, "unassigned ISBN: #{input.inspect}" unless isbn.publication
+      isbn = ranges.send(:decode_canonical, isbn13) #: ISBN?
+      raise UnassignedISBN, "unassigned ISBN: #{input.inspect}" unless isbn
       raise InvalidCheckDigit.new(given: cleaned, corrected: corrected, isbn13: isbn13) unless cleaned == corrected
 
       isbn
@@ -261,27 +261,27 @@ module Bookland
 
     # @rbs isbn13: String
     # @rbs prefix: String
-    # @rbs group: String?
-    # @rbs group_name: String?
-    # @rbs registrant: String?
-    # @rbs publication: String?
+    # @rbs group: String
+    # @rbs group_name: String
+    # @rbs registrant: String
+    # @rbs publication: String
     # @rbs check_digit: String
     # @rbs return: void
     def initialize(isbn13:, prefix:, group:, group_name:, registrant:, publication:, check_digit:)
       super(
         isbn13: -String(isbn13),
         prefix: -String(prefix),
-        group: group && -String(group),
-        group_name: group_name && -String(group_name),
-        registrant: registrant && -String(registrant),
-        publication: publication && -String(publication),
+        group: -String(group),
+        group_name: -String(group_name),
+        registrant: -String(registrant),
+        publication: -String(publication),
         check_digit: -String(check_digit)
       )
     end
 
     #: (?hyphenated: bool) -> String
     def to_s(hyphenated: false)
-      return isbn13 unless hyphenated && publication
+      return isbn13 unless hyphenated
 
       -"#{prefix}-#{group}-#{registrant}-#{publication}-#{check_digit}"
     end
@@ -292,7 +292,7 @@ module Bookland
 
       first9 = isbn13.byteslice(3, 9)
       cd10 = self.class.check_digit_10(first9)
-      return -"#{first9}#{cd10}" unless hyphenated && publication
+      return -"#{first9}#{cd10}" unless hyphenated
 
       -"#{group}-#{registrant}-#{publication}-#{cd10}"
     end

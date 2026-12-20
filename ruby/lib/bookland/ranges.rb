@@ -193,10 +193,7 @@ module Bookland
     #: (String? input) -> ISBN?
     def decode(input)
       isbn13 = ISBN.send(:canonical_13, input) #: String?
-      return unless isbn13
-
-      isbn = decode_canonical(isbn13)
-      isbn if isbn.publication
+      decode_canonical(isbn13) if isbn13
     end
 
     #: (untyped other) -> bool
@@ -229,9 +226,12 @@ module Bookland
       @groups
     end
 
-    #: (String isbn13) -> ISBN
+    # nil when isbn13 is outside the assigned ranges.
+    #: (String isbn13) -> ISBN?
     def decode_canonical(isbn13)
       prefix, group, group_name, registrant, publication = split_parts(isbn13)
+      return unless group && group_name && registrant && publication
+
       check_digit = isbn13.byteslice(12, 1) #: String
       ISBN.new(
         isbn13: isbn13,

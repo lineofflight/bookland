@@ -211,6 +211,28 @@ class RangesTest {
   }
 
   @Test
+  void isbnRequiresItsParts() {
+    Isbn isbn = Bookland.decode("9798886451740").orElseThrow();
+    assertEquals(
+        isbn,
+        new Isbn(
+            "9798886451740", null, "979-8-88645-174-0", "979", "8", isbn.groupName(), "88645",
+            "174", "0", "en"));
+    assertThrows(
+        NullPointerException.class,
+        () ->
+            new Isbn(
+                "9786270000001", "6270000009", "9786270000001", "978", "627", "Pakistan", null,
+                null, "1", null));
+    assertThrows(
+        NullPointerException.class,
+        () ->
+            new Isbn(
+                "9786990000008", "6990000007", "9786990000008", "978", null, null, "0", "0", "8",
+                null));
+  }
+
+  @Test
   void checkDigitExceptionMessage() {
     InvalidCheckDigitException e =
         assertThrows(InvalidCheckDigitException.class, () -> Bookland.parse("0-8044-2957-3"));

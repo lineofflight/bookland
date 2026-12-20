@@ -38,10 +38,10 @@ import {
  *   isbn10: string | null,
  *   hyphenated: string,
  *   prefix: "978" | "979",
- *   group: string | null,
- *   group_name: string | null,
- *   registrant: string | null,
- *   publication: string | null,
+ *   group: string,
+ *   group_name: string,
+ *   registrant: string,
+ *   publication: string,
  *   check_digit: string,
  *   language: string | null
  * }} RawDecodedSpec

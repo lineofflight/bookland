@@ -15,18 +15,18 @@ declare class TextDecoder {
 }
 
 /**
- * The structure of a valid ISBN. Only an ISBN in an assigned range decodes, so `group`,
- * `groupName`, `registrant` and `publication` are always present.
+ * The structure of a valid ISBN. `isbn10` is `null` for a 979 ISBN and `language` is `null` when the
+ * registration group implies no single language.
  */
 export interface Decoded {
   readonly isbn13: string;
   readonly isbn10: string | null;
   readonly hyphenated: string;
   readonly prefix: "978" | "979";
-  readonly group: string | null;
-  readonly groupName: string | null;
-  readonly registrant: string | null;
-  readonly publication: string | null;
+  readonly group: string;
+  readonly groupName: string;
+  readonly registrant: string;
+  readonly publication: string;
   readonly checkDigit: string;
   readonly language: string | null;
 }
@@ -51,10 +51,10 @@ interface GroupEntry {
 
 interface SplitParts {
   readonly prefix: string;
-  readonly group: string | null;
-  readonly groupName: string | null;
-  readonly registrant: string | null;
-  readonly publication: string | null;
+  readonly group: string;
+  readonly groupName: string;
+  readonly registrant: string;
+  readonly publication: string;
 }
 
 const INTERNAL_TOKEN = Symbol("Ranges");
@@ -269,7 +269,7 @@ export class Ranges {
     }
 
     const parts = this.#splitParts(prefix12);
-    if (parts.publication === null) {
+    if (parts === null) {
       return c;
     }
 
@@ -366,14 +366,15 @@ export class Ranges {
   /** The structure of a valid ISBN, or `null`. */
   decode(input: string): Decoded | null {
     const isbn13 = this.to13(input);
-    if (isbn13 === null) {
+    // A valid ISBN always splits.
+    const parts = isbn13 === null ? null : this.#splitParts(isbn13.slice(0, 12));
+    if (isbn13 === null || parts === null) {
       return null;
     }
 
     const prefix = isbn13.slice(0, 3) as "978" | "979";
     const body9 = isbn13.slice(3, 12);
     const checkDigit = isbn13.slice(12);
-    const parts = this.#splitParts(isbn13.slice(0, 12));
 
     return Object.freeze({
       isbn13,
@@ -391,31 +392,26 @@ export class Ranges {
 
   /** Whether the first 12 digits fall in a registrant range, leaving a publication digit. */
   #assigned(prefix12: string): boolean {
-    return this.#splitParts(prefix12).publication !== null;
+    return this.#splitParts(prefix12) !== null;
   }
 
-  #splitParts(prefix12: string): SplitParts {
+  /** The parts of the first 12 digits, or `null` when no listed range leaves a publication digit. */
+  #splitParts(prefix12: string): SplitParts | null {
     const prefix = prefix12.slice(0, 3);
     const group = matchPart(this.#prefixes.get(prefix), prefix12.slice(3, 12));
     if (group === null || group.length >= 9) {
-      return { prefix, group: null, groupName: null, registrant: null, publication: null };
+      return null;
     }
 
     const groupEntry = this.#groups.get(`${prefix}-${group}`);
     if (groupEntry === undefined) {
-      return { prefix, group: null, groupName: null, registrant: null, publication: null };
+      return null;
     }
 
     const rest = prefix12.slice(3 + group.length, 12);
     const registrant = matchPart(groupEntry.rules, rest);
     if (registrant === null || registrant.length >= rest.length) {
-      return {
-        prefix,
-        group,
-        groupName: groupEntry.name,
-        registrant: null,
-        publication: null,
-      };
+      return null;
     }
 
     return {

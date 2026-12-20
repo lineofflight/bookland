@@ -112,10 +112,12 @@ class BooklandPackageTests(unittest.TestCase):
             a_any.extra = "nope"
 
         self.assertFalse(hasattr(a, "assigned"))
-        hand_built = replace(a, registrant=None, publication=None)
-        self.assertEqual("9780141439518", hand_built.hyphenated)
-        self.assertEqual("9780141439518", hand_built.format(hyphenated=True))
-        self.assertEqual("0141439513", hand_built.to_10(hyphenated=True))
+        for name in ("group", "group_name", "registrant", "publication"):
+            self.assertEqual("str", ISBN.__annotations__[name])
+
+        hand_built = replace(a, registrant="1414", publication="3951")
+        self.assertEqual("978-0-1414-3951-8", hand_built.hyphenated)
+        self.assertEqual("0-1414-3951-3", hand_built.to_10(hyphenated=True))
 
     def test_isbn_formatting_and_to_10(self) -> None:
         isbn = bookland.parse("0-8044-2957-x")

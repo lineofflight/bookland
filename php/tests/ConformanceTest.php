@@ -240,19 +240,19 @@ final class ConformanceTest extends TestCase
             self::assertSame(self::nullableStringField($expectedMap, 'isbn10'), $actual->isbn10, $context . ' isbn10');
             self::assertSame(self::stringField($expectedMap, 'hyphenated'), $actual->hyphenated, $context . ' hyphenated');
             self::assertSame(self::stringField($expectedMap, 'prefix'), $actual->prefix, $context . ' prefix');
-            self::assertSame(self::nullableStringField($expectedMap, 'group'), $actual->group, $context . ' group');
+            self::assertSame(self::stringField($expectedMap, 'group'), $actual->group, $context . ' group');
             self::assertSame(
-                self::nullableStringField($expectedMap, 'group_name'),
+                self::stringField($expectedMap, 'group_name'),
                 $actual->groupName,
                 $context . ' groupName',
             );
             self::assertSame(
-                self::nullableStringField($expectedMap, 'registrant'),
+                self::stringField($expectedMap, 'registrant'),
                 $actual->registrant,
                 $context . ' registrant',
             );
             self::assertSame(
-                self::nullableStringField($expectedMap, 'publication'),
+                self::stringField($expectedMap, 'publication'),
                 $actual->publication,
                 $context . ' publication',
             );

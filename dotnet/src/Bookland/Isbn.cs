@@ -9,10 +9,6 @@ namespace Bookland;
 /// An immutable, decoded ISBN, normalized to its canonical 13-digit ISBN-13, plus static helpers for
 /// cleaning, check digits, validation, parsing, conversion, hyphenation, and language inference.
 /// </summary>
-/// <remarks>
-/// Only a number in an assigned range parses or decodes, so <see cref="Group"/>, <see cref="GroupName"/>,
-/// <see cref="Registrant"/>, and <see cref="Publication"/> are never <c>null</c>.
-/// </remarks>
 public sealed record Isbn
 {
     private static readonly FrozenDictionary<string, string> LanguagePrefixes = new Dictionary<string, string>
@@ -63,7 +59,7 @@ public sealed record Isbn
         ["978986"] = "zh",
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
-    internal Isbn(string isbn13, string? group, string? groupName, string? registrant, string? publication)
+    internal Isbn(string isbn13, string group, string groupName, string registrant, string publication)
     {
         Isbn13 = isbn13;
         Prefix = isbn13.Substring(0, 3);
@@ -87,16 +83,16 @@ public sealed record Isbn
     public string Prefix { get; }
 
     /// <summary>The registration group, such as <c>0</c> or <c>627</c>.</summary>
-    public string? Group { get; }
+    public string Group { get; }
 
     /// <summary>The registration group's Agency name, such as <c>English language</c>.</summary>
-    public string? GroupName { get; }
+    public string GroupName { get; }
 
     /// <summary>The registrant element, such as <c>14</c>.</summary>
-    public string? Registrant { get; }
+    public string Registrant { get; }
 
     /// <summary>The publication element, such as <c>143951</c>.</summary>
-    public string? Publication { get; }
+    public string Publication { get; }
 
     /// <summary>The ISBN-13 check digit (13th character).</summary>
     public string CheckDigit { get; }

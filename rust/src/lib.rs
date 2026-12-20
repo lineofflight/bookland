@@ -27,7 +27,7 @@
 //! assert_eq!(hyphenate("0141439513"), "0-14-143951-3");
 //!
 //! let info = decode("ISBN 978-0-14-143951-8").unwrap();
-//! assert_eq!(info.group_name.as_deref(), Some("English language"));
+//! assert_eq!(info.group_name, "English language");
 //! assert_eq!(info.language, Some("en"));
 //!
 //! assert_eq!(

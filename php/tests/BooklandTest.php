@@ -78,21 +78,6 @@ final class BooklandTest extends TestCase
         self::assertNull($isbn979->to10());
         self::assertNull($isbn979->to10(hyphenated: true));
 
-        // A hand-built value with no publication element falls back to the plain ISBN-10.
-        $handBuilt = new Isbn(
-            isbn13: '9786270000001',
-            isbn10: '6270000009',
-            hyphenated: '9786270000001',
-            prefix: '978',
-            group: '627',
-            groupName: 'Pakistan',
-            registrant: null,
-            publication: null,
-            checkDigit: '1',
-            language: null,
-        );
-        self::assertSame('6270000009', $handBuilt->to10(hyphenated: true));
-
         $this->expectException(UnassignedIsbnException::class);
         Isbn::parse('9786270000001');
     }

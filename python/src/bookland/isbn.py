@@ -202,10 +202,10 @@ class ISBN:
 
     isbn13: str
     prefix: str
-    group: str | None
-    group_name: str | None
-    registrant: str | None
-    publication: str | None
+    group: str
+    group_name: str
+    registrant: str
+    publication: str
     check_digit: str
 
     @classmethod
@@ -220,9 +220,7 @@ class ISBN:
 
     @property
     def hyphenated(self) -> str:
-        """Return the hyphenated ISBN-13, or plain isbn13 when built without a publication."""
-        if not self.publication:
-            return self.isbn13
+        """Return the hyphenated ISBN-13."""
         return f"{self.prefix}-{self.group}-{self.registrant}-{self.publication}-{self.check_digit}"
 
     def __str__(self) -> str:
@@ -238,7 +236,7 @@ class ISBN:
             return None
         first9 = self.isbn13[3:12]
         cd10 = _check_digit_10_unchecked(first9)
-        if not (hyphenated and self.publication):
+        if not hyphenated:
             return f"{first9}{cd10}"
         return f"{self.group}-{self.registrant}-{self.publication}-{cd10}"
 

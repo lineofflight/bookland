@@ -38,11 +38,13 @@ export function verifyCompileTimeTypes(): void {
 
   if (info !== null) {
     const prefix: "978" | "979" = info.prefix;
+    const parts: string[] = [info.group, info.groupName, info.registrant, info.publication];
+    const optional: (string | null)[] = [info.isbn10, info.language];
     // @ts-expect-error Decoded fields are readonly
     info.isbn13 = "9780000000002";
     // @ts-expect-error Decoded has no assigned flag
     void info.assigned;
-    void prefix;
+    void [prefix, parts, optional];
   }
 
   const ranges: Ranges = Ranges.default();

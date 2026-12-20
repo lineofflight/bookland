@@ -60,11 +60,6 @@ class BooklandTest < Minitest::Test
     else
       flunk "expected pattern match on Bookland::ISBN"
     end
-
-    unassigned = a.with(registrant: nil, publication: nil)
-
-    assert_equal "9780141439518", unassigned.to_s(hyphenated: true)
-    assert_equal "0141439513", unassigned.to_10(hyphenated: true)
   end
 
   def test_to_s_and_to_10_formatting

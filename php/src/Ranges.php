@@ -161,10 +161,12 @@ final readonly class Ranges
             return $cleaned;
         }
 
-        [$prefix, $group, , $registrant, $publication] = $this->splitParts($prefix12);
-        if ($group === null || $registrant === null || $publication === null) {
+        $parts = $this->splitParts($prefix12);
+        if ($parts === null) {
             return $cleaned;
         }
+
+        [$prefix, $group, , $registrant, $publication] = $parts;
 
         if (strlen($cleaned) === 10) {
             return sprintf('%s-%s-%s-%s', $group, $registrant, $publication, $cleaned[9]);
@@ -260,16 +262,23 @@ final readonly class Ranges
      */
     public function decode(string $input): ?Isbn
     {
-        $isbn13 = $this->to13($input);
-        if ($isbn13 === null) {
+        $cleaned = Bookland::clean($input);
+        $forms = self::forms($cleaned);
+        if ($forms === null || $forms[1] !== $cleaned) {
+            return null;
+        }
+
+        $isbn13 = $forms[0];
+        $parts = $this->splitParts(substr($isbn13, 0, 12));
+        if ($parts === null) {
             return null;
         }
 
         /** @var '978'|'979' $prefix */
-        $prefix = substr($isbn13, 0, 3);
+        $prefix = $parts[0];
+        [, $group, $groupName, $registrant, $publication] = $parts;
         $checkDigit = $isbn13[12];
         $first9 = substr($isbn13, 3, 9);
-        [, $group, $groupName, $registrant, $publication] = $this->splitParts(substr($isbn13, 0, 12));
 
         return new Isbn(
             isbn13: $isbn13,
@@ -316,34 +325,37 @@ final readonly class Ranges
      */
     private function assigned(string $prefix12): bool
     {
-        return $this->splitParts($prefix12)[4] !== null;
+        return $this->splitParts($prefix12) !== null;
     }
 
     /**
-     * @return array{string, ?string, ?string, ?string, ?string}
+     * The prefix, group, group name, registrant and publication of the first
+     * 12 digits of an ISBN-13, or null when they are not in an assigned range.
+     *
+     * @return array{string, string, string, string, string}|null
      */
-    private function splitParts(string $prefix12): array
+    private function splitParts(string $prefix12): ?array
     {
         $prefix = substr($prefix12, 0, 3);
         $prefixRules = $this->prefixes[$prefix] ?? null;
         if ($prefixRules === null) {
-            return [$prefix, null, null, null, null];
+            return null;
         }
 
         $group = self::matchPart($prefixRules, substr($prefix12, 3, 9));
         if ($group === null || strlen($group) >= 9) {
-            return [$prefix, null, null, null, null];
+            return null;
         }
 
         $groupEntry = $this->groups[$prefix . '-' . $group] ?? null;
         if ($groupEntry === null) {
-            return [$prefix, null, null, null, null];
+            return null;
         }
 
         $rest = substr($prefix12, 3 + strlen($group), 9 - strlen($group));
         $registrant = self::matchPart($groupEntry['ranges'], $rest);
         if ($registrant === null || strlen($registrant) >= strlen($rest)) {
-            return [$prefix, $group, $groupEntry['name'], null, null];
+            return null;
         }
 
         $publication = substr($rest, strlen($registrant));

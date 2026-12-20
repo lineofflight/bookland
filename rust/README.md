@@ -28,10 +28,10 @@ assert_eq!(info.isbn13, "9780141439518");
 assert_eq!(info.isbn10.as_deref(), Some("0141439513"));
 assert_eq!(info.hyphenated, "978-0-14-143951-8");
 assert_eq!(info.prefix, "978");
-assert_eq!(info.group.as_deref(), Some("0"));
-assert_eq!(info.group_name.as_deref(), Some("English language"));
-assert_eq!(info.registrant.as_deref(), Some("14"));
-assert_eq!(info.publication.as_deref(), Some("143951"));
+assert_eq!(info.group, "0");
+assert_eq!(info.group_name, "English language");
+assert_eq!(info.registrant, "14");
+assert_eq!(info.publication, "143951");
 assert_eq!(info.check_digit, "8");
 assert_eq!(info.language, Some("en"));
 ```

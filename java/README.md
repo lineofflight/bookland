@@ -48,7 +48,7 @@ info.checkDigit();   // "8"
 info.language();     // "en"
 ```
 
-`Isbn` is a record. `isbn10` and `language` are `null` when absent, and `toString()` returns `isbn13`.
+`Isbn` is a record. `isbn10` and `language` are `null` when absent, every other component is never `null`, and `toString()` returns `isbn13`.
 
 ### Validation
 

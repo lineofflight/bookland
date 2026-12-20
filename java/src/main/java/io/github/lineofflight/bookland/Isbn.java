@@ -1,10 +1,13 @@
 package io.github.lineofflight.bookland;
 
+import java.util.Objects;
+
 /**
  * Structural parts and metadata decoded from a valid ISBN.
  *
  * <p>Only an ISBN in an assigned range decodes, so the group, registrant, and publication
- * components are always present. {@code isbn10} and {@code language} are {@code null} when absent.
+ * components are always present. {@code isbn10} and {@code language} are {@code null} when absent;
+ * every other component is never {@code null}.
  *
  * @param isbn13 canonical 13-digit ISBN-13
  * @param isbn10 equivalent ISBN-10 for {@code 978} prefixes; nullable, {@code null} for {@code 979}
@@ -28,6 +31,23 @@ public record Isbn(
     String publication,
     String checkDigit,
     String language) {
+
+  /**
+   * Creates a decoded ISBN.
+   *
+   * @throws NullPointerException if any component other than {@code isbn10} or {@code language} is
+   *     {@code null}
+   */
+  public Isbn {
+    Objects.requireNonNull(isbn13, "isbn13");
+    Objects.requireNonNull(hyphenated, "hyphenated");
+    Objects.requireNonNull(prefix, "prefix");
+    Objects.requireNonNull(group, "group");
+    Objects.requireNonNull(groupName, "groupName");
+    Objects.requireNonNull(registrant, "registrant");
+    Objects.requireNonNull(publication, "publication");
+    Objects.requireNonNull(checkDigit, "checkDigit");
+  }
 
   /**
    * Returns the canonical 13-digit ISBN-13.

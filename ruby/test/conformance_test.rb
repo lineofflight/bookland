@@ -227,10 +227,10 @@ class ConformanceTest < Minitest::Test
 
     assert_equal expected.fetch("hyphenated"), isbn.to_s(hyphenated: true), "#{input}: hyphenated"
     assert_equal expected.fetch("prefix"), isbn.prefix, "#{input}: prefix"
-    assert_opt_equal expected.fetch("group"), isbn.group, "#{input}: group"
-    assert_opt_equal expected.fetch("group_name"), isbn.group_name, "#{input}: group_name"
-    assert_opt_equal expected.fetch("registrant"), isbn.registrant, "#{input}: registrant"
-    assert_opt_equal expected.fetch("publication"), isbn.publication, "#{input}: publication"
+    assert_equal expected.fetch("group"), isbn.group, "#{input}: group"
+    assert_equal expected.fetch("group_name"), isbn.group_name, "#{input}: group_name"
+    assert_equal expected.fetch("registrant"), isbn.registrant, "#{input}: registrant"
+    assert_equal expected.fetch("publication"), isbn.publication, "#{input}: publication"
     assert_equal expected.fetch("check_digit"), isbn.check_digit, "#{input}: check_digit"
     assert_opt_equal expected.fetch("language"), isbn.language, "#{input}: language"
   end

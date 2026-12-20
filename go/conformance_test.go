@@ -56,10 +56,10 @@ type decodedSpec struct {
 	ISBN10      *string `json:"isbn10"`
 	Hyphenated  string  `json:"hyphenated"`
 	Prefix      string  `json:"prefix"`
-	Group       *string `json:"group"`
-	GroupName   *string `json:"group_name"`
-	Registrant  *string `json:"registrant"`
-	Publication *string `json:"publication"`
+	Group       string  `json:"group"`
+	GroupName   string  `json:"group_name"`
+	Registrant  string  `json:"registrant"`
+	Publication string  `json:"publication"`
 	CheckDigit  string  `json:"check_digit"`
 	Language    *string `json:"language"`
 }
@@ -302,10 +302,10 @@ func TestConformanceSpec(t *testing.T) {
 				ISBN10:      deref(tc.Expected.ISBN10),
 				Hyphenated:  tc.Expected.Hyphenated,
 				Prefix:      tc.Expected.Prefix,
-				Group:       deref(tc.Expected.Group),
-				GroupName:   deref(tc.Expected.GroupName),
-				Registrant:  deref(tc.Expected.Registrant),
-				Publication: deref(tc.Expected.Publication),
+				Group:       tc.Expected.Group,
+				GroupName:   tc.Expected.GroupName,
+				Registrant:  tc.Expected.Registrant,
+				Publication: tc.Expected.Publication,
 				CheckDigit:  tc.Expected.CheckDigit,
 				Language:    deref(tc.Expected.Language),
 			}

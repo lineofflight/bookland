@@ -56,10 +56,10 @@ type decodedISBN struct {
 	ISBN10      *string `json:"isbn10"`
 	Hyphenated  string  `json:"hyphenated"`
 	Prefix      string  `json:"prefix"`
-	Group       *string `json:"group"`
-	GroupName   *string `json:"group_name"`
-	Registrant  *string `json:"registrant"`
-	Publication *string `json:"publication"`
+	Group       string  `json:"group"`
+	GroupName   string  `json:"group_name"`
+	Registrant  string  `json:"registrant"`
+	Publication string  `json:"publication"`
 	CheckDigit  string  `json:"check_digit"`
 	Language    *string `json:"language"`
 }
@@ -401,10 +401,10 @@ func refDecode(r *Ranges, s string) *decodedISBN {
 		ISBN10:      refTo10(r, isbn13),
 		Hyphenated:  strings.Join([]string{prefix, group, registrant, publication, isbn13[12:]}, "-"),
 		Prefix:      prefix,
-		Group:       strPtr(group),
-		GroupName:   strPtr(r.Groups[prefix+"-"+group].Name),
-		Registrant:  strPtr(registrant),
-		Publication: strPtr(publication),
+		Group:       group,
+		GroupName:   r.Groups[prefix+"-"+group].Name,
+		Registrant:  registrant,
+		Publication: publication,
 		CheckDigit:  isbn13[12:],
 		Language:    refLanguage(isbn13),
 	}

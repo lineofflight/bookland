@@ -270,11 +270,10 @@ class Ranges:
         else:
             return cleaned
 
-        prefix, group, _group_name, registrant, publication = self._split_parts(
-            prefix12
-        )
-        if publication is None:
+        parts = self._split_parts(prefix12)
+        if parts is None:
             return cleaned
+        prefix, group, _group_name, registrant, publication = parts
         if len(cleaned) == 10:
             return f"{group}-{registrant}-{publication}-{cleaned[9]}"
         return f"{prefix}-{group}-{registrant}-{publication}-{cleaned[12]}"
@@ -321,10 +320,11 @@ class Ranges:
             msg = f"invalid ISBN: {s!r}"
             raise InvalidISBNError(msg)
 
-        prefix, group, group_name, registrant, publication = self._split_parts(prefix12)
-        if publication is None:
+        parts = self._split_parts(prefix12)
+        if parts is None:
             msg = f"unassigned ISBN: {s!r}"
             raise UnassignedISBNError(msg)
+        prefix, group, group_name, registrant, publication = parts
 
         isbn13 = f"{prefix12}{_check_digit_13_unchecked(prefix12)}"
         if len(cleaned) == 10:
@@ -365,25 +365,25 @@ class Ranges:
             return None
 
     def _assigned(self, prefix12: str) -> bool:
-        return self._split_parts(prefix12)[4] is not None
+        return self._split_parts(prefix12) is not None
 
     def _split_parts(
         self,
         prefix12: str,
-    ) -> tuple[str, str | None, str | None, str | None, str | None]:
+    ) -> tuple[str, str, str, str, str] | None:
         prefix = prefix12[:3]
         group = _match_part(self._prefixes.get(prefix), prefix12[3:12])
         if group is None or len(group) >= 9:
-            return (prefix, None, None, None, None)
+            return None
 
         group_entry = self._groups.get(f"{prefix}-{group}")
         if group_entry is None:
-            return (prefix, None, None, None, None)
+            return None
 
         rest = prefix12[3 + len(group) : 12]
         registrant = _match_part(group_entry.ranges, rest)
         if registrant is None or len(registrant) >= len(rest):
-            return (prefix, group, group_entry.name, None, None)
+            return None
 
         publication = rest[len(registrant) :]
         return (prefix, group, group_entry.name, registrant, publication)

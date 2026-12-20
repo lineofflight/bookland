@@ -61,9 +61,6 @@ impl Error for RangesError {
 }
 
 /// Structural segments and metadata decoded from a valid ISBN.
-///
-/// Only an ISBN in an assigned range decodes, so `group`, `group_name`,
-/// `registrant`, and `publication` are always `Some`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Decoded {
     /// Canonical 13-digit ISBN-13.
@@ -75,13 +72,13 @@ pub struct Decoded {
     /// GS1 prefix (`"978"` or `"979"`).
     pub prefix: String,
     /// Registration group digits (such as `"0"` or `"627"`).
-    pub group: Option<String>,
+    pub group: String,
     /// International ISBN Agency name for the registration group.
-    pub group_name: Option<String>,
+    pub group_name: String,
     /// Registrant element digits.
-    pub registrant: Option<String>,
+    pub registrant: String,
     /// Publication element digits.
-    pub publication: Option<String>,
+    pub publication: String,
     /// Final check-digit character of `isbn13`.
     pub check_digit: String,
     /// Two-letter ISO 639-1 code for single-language registration groups, or `None`.
@@ -332,18 +329,22 @@ impl Ranges {
     pub fn decode(&self, input: &str) -> Option<Decoded> {
         let isbn13 = self.parse(input).ok()?;
         let parts = self.parts(&isbn13[..12]);
-        let (group, registrant, publication) =
-            (parts.group?, parts.registrant?, parts.publication?);
+        let (group, group_name, registrant, publication) = (
+            parts.group?,
+            parts.group_name?,
+            parts.registrant?,
+            parts.publication?,
+        );
         let prefix = parts.prefix;
         let check_digit = &isbn13[12..];
         Some(Decoded {
             isbn10: isbn10_of(&isbn13),
             hyphenated: format!("{prefix}-{group}-{registrant}-{publication}-{check_digit}"),
             prefix: prefix.to_string(),
-            group: Some(group.to_string()),
-            group_name: parts.group_name.map(str::to_string),
-            registrant: Some(registrant.to_string()),
-            publication: Some(publication.to_string()),
+            group: group.to_string(),
+            group_name: group_name.to_string(),
+            registrant: registrant.to_string(),
+            publication: publication.to_string(),
             check_digit: check_digit.to_string(),
             language: language(&isbn13),
             isbn13,

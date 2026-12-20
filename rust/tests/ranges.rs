@@ -72,17 +72,14 @@ fn custom_ranges_from_json_does_not_mutate_default() {
     );
 
     let custom_decoded = custom.decode("9780141439518").expect("custom decode");
-    assert_eq!(custom_decoded.group_name.as_deref(), Some("Custom English"));
-    assert_eq!(custom_decoded.registrant.as_deref(), Some("1414"));
-    assert_eq!(custom_decoded.publication.as_deref(), Some("3951"));
+    assert_eq!(custom_decoded.group_name, "Custom English");
+    assert_eq!(custom_decoded.registrant, "1414");
+    assert_eq!(custom_decoded.publication, "3951");
 
     let default_decoded = decode("9780141439518").expect("default decode");
-    assert_eq!(
-        default_decoded.group_name.as_deref(),
-        Some("English language")
-    );
-    assert_eq!(default_decoded.registrant.as_deref(), Some("14"));
-    assert_eq!(default_decoded.publication.as_deref(), Some("143951"));
+    assert_eq!(default_decoded.group_name, "English language");
+    assert_eq!(default_decoded.registrant, "14");
+    assert_eq!(default_decoded.publication, "143951");
 
     // Prefix rule matches digit "3", but "978-3" is absent from custom groups.
     assert_eq!(custom.decode("9783161484100"), None);
@@ -212,7 +209,7 @@ fn ranges_from_json_handles_unicode_escapes_and_extra_fields() {
     let ranges = Ranges::from_json(payload).expect("parse unicode escape JSON");
     assert_eq!(ranges.source(), "https://example.test/ranges.xml");
     let decoded = ranges.decode("9786050000009").expect("decode 978-605");
-    assert_eq!(decoded.group_name.as_deref(), Some("Türkiye"));
+    assert_eq!(decoded.group_name, "Türkiye");
     assert_eq!(decoded.hyphenated, "978-605-00-0000-9");
 }
 

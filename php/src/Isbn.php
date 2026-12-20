@@ -7,9 +7,8 @@ namespace LineOfFlight\Bookland;
 use Stringable;
 
 /**
- * A decoded ISBN. Only an ISBN in an assigned range decodes, so on a decoded
- * value only `isbn10` (979 prefixes) and `language` (multilingual groups) can
- * be null.
+ * A decoded ISBN. Only `isbn10` (979 prefixes) and `language` (multilingual
+ * groups) can be null.
  */
 final readonly class Isbn implements Stringable
 {
@@ -21,10 +20,10 @@ final readonly class Isbn implements Stringable
         public ?string $isbn10,
         public string $hyphenated,
         public string $prefix,
-        public ?string $group,
-        public ?string $groupName,
-        public ?string $registrant,
-        public ?string $publication,
+        public string $group,
+        public string $groupName,
+        public string $registrant,
+        public string $publication,
         public string $checkDigit,
         public ?string $language,
     ) {}
@@ -55,7 +54,7 @@ final readonly class Isbn implements Stringable
         if ($this->isbn10 === null) {
             return null;
         }
-        if (!$hyphenated || $this->group === null || $this->registrant === null || $this->publication === null) {
+        if (!$hyphenated) {
             return $this->isbn10;
         }
 

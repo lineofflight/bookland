@@ -442,13 +442,10 @@ fn conformance_suite() {
                 assert_eq!(actual.isbn10.as_deref(), exp["isbn10"].as_opt_str());
                 assert_eq!(actual.hyphenated, exp["hyphenated"].as_str());
                 assert_eq!(actual.prefix, exp["prefix"].as_str());
-                assert_eq!(actual.group.as_deref(), exp["group"].as_opt_str());
-                assert_eq!(actual.group_name.as_deref(), exp["group_name"].as_opt_str());
-                assert_eq!(actual.registrant.as_deref(), exp["registrant"].as_opt_str());
-                assert_eq!(
-                    actual.publication.as_deref(),
-                    exp["publication"].as_opt_str()
-                );
+                assert_eq!(actual.group, exp["group"].as_str());
+                assert_eq!(actual.group_name, exp["group_name"].as_str());
+                assert_eq!(actual.registrant, exp["registrant"].as_str());
+                assert_eq!(actual.publication, exp["publication"].as_str());
                 assert_eq!(actual.check_digit, exp["check_digit"].as_str());
                 assert_eq!(actual.language, exp["language"].as_opt_str());
 
