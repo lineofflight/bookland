@@ -1,7 +1,7 @@
 // Command bump-versions prepares a range-update release for every language
 // package. It bumps the PATCH version in each package manifest that has
 // already been released (its tag exists), computes the next Go and PHP tags
-// from git, and prints one `<package>_tag=<tag>` line per package, ready to
+// from git and their version floors, and prints one `<package>_tag=<tag>` line per package, ready to
 // append to $GITHUB_OUTPUT.
 package main
 
@@ -72,9 +72,14 @@ const (
 	phpTagPrefix = "v"
 )
 
+// Go and PHP keep no version in a manifest, so their next tag is the patch
+// bump of the highest existing tag, but never below these floors. Raise a
+// floor to release a new MAJOR or MINOR; a manifest package does the same by
+// editing its manifest. The Go floor's major must match the module path
+// suffix in go/go.mod. PHP skips v2 and v3, which the old Ruby gem tagged.
 var (
-	firstGoVersion  = version{1, 0, 0}
-	firstPHPVersion = version{1, 1, 0}
+	minGoVersion  = version{2, 0, 0}
+	minPHPVersion = version{4, 0, 0}
 )
 
 // legacyRootTags predate the PHP package and belong to the old Ruby gem.
@@ -127,7 +132,7 @@ func bump(root string, tags []string) ([]string, error) {
 		return os.ReadFile(filepath.Join(root, path))
 	}
 
-	lines = append(lines, "go_tag="+goTagPrefix+nextTagVersion(tags, goTagPrefix, nil, firstGoVersion).String())
+	lines = append(lines, "go_tag="+goTagPrefix+nextTagVersion(tags, goTagPrefix, nil, minGoVersion).String())
 
 	for _, pkg := range manifestPackages {
 		var current string
@@ -174,7 +179,7 @@ func bump(root string, tags []string) ([]string, error) {
 		lines = append(lines, pkg.name+"_tag="+tag)
 	}
 
-	lines = append(lines, "php_tag="+phpTagPrefix+nextTagVersion(tags, phpTagPrefix, legacyRootTags, firstPHPVersion).String())
+	lines = append(lines, "php_tag="+phpTagPrefix+nextTagVersion(tags, phpTagPrefix, legacyRootTags, minPHPVersion).String())
 
 	// Write only after every package checked out, so a failure edits nothing.
 	for _, p := range paths {
@@ -201,8 +206,8 @@ func replace(b []byte, loc location, next string) []byte {
 }
 
 // nextTagVersion returns the patch bump of the highest prefix+MAJOR.MINOR.PATCH
-// tag, ignoring tags in skip, or first when there is none.
-func nextTagVersion(tags []string, prefix string, skip []string, first version) version {
+// tag, ignoring tags in skip, or floor when that is higher or there is none.
+func nextTagVersion(tags []string, prefix string, skip []string, floor version) version {
 	var (
 		highest version
 		found   bool
@@ -223,8 +228,8 @@ func nextTagVersion(tags []string, prefix string, skip []string, first version) 
 			highest, found = v, true
 		}
 	}
-	if !found {
-		return first
+	if !found || highest.less(floor) {
+		return floor
 	}
 	return highest.bumpPatch()
 }

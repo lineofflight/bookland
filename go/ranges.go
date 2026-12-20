@@ -30,8 +30,8 @@ func Default() *Ranges {
 }
 
 // Info holds the structural segments and metadata decoded from a valid ISBN.
-// Optional fields that do not apply (such as ISBN10 for 979 prefixes, unassigned
-// groups or registrants, and multilingual registration groups) are "".
+// Optional fields that do not apply (ISBN10 for 979 prefixes and Language for
+// multilingual registration groups) are "".
 type Info struct {
 	ISBN13      string
 	ISBN10      string
@@ -42,7 +42,6 @@ type Info struct {
 	Registrant  string
 	Publication string
 	CheckDigit  string
-	Assigned    bool
 	Language    string
 }
 
@@ -192,16 +191,96 @@ func (r *Ranges) Hyphenate(s string) string {
 	return prefix + "-" + grp + "-" + registrant + "-" + publication + "-" + check
 }
 
+// Valid10 cleans s and reports whether it is a valid ISBN-10: one with the
+// right check digit, inside a range r lists as assigned.
+func (r *Ranges) Valid10(s string) bool {
+	c := Clean(s)
+	return isISBN10Shaped(c) && checkDigit10Unchecked(c[:9]) == c[9] && r.assigned("978"+c[:9])
+}
+
+// Valid13 cleans s and reports whether it is a valid 978 or 979 ISBN-13: one
+// with the right check digit, inside a range r lists as assigned.
+func (r *Ranges) Valid13(s string) bool {
+	c := Clean(s)
+	return isISBN13Shaped(c) && checkDigit13Unchecked(c[:12]) == c[12] && r.assigned(c[:12])
+}
+
+// Valid cleans s and reports whether it is a valid ISBN-10 or ISBN-13: one
+// with the right check digit, inside a range r lists as assigned.
+func (r *Ranges) Valid(s string) bool {
+	_, err := r.Parse(s)
+	return err == nil
+}
+
+// Parse cleans s and returns its canonical 13-digit ISBN-13. It returns
+// [ErrNotISBN] when s is not shaped like an ISBN, [ErrUnassigned] when it is
+// outside the ranges r lists as assigned, and [*CheckDigitError] when it is
+// inside one with the wrong check digit, so a correction is always an ISBN.
+func (r *Ranges) Parse(s string) (string, error) {
+	c := Clean(s)
+	switch {
+	case isISBN13Shaped(c):
+		if !r.assigned(c[:12]) {
+			return "", ErrUnassigned
+		}
+		want := checkDigit13Unchecked(c[:12])
+		if c[12] != want {
+			fixed := c[:12] + string(want)
+			return "", &CheckDigitError{Given: c, Corrected: fixed, ISBN13: fixed}
+		}
+		return c, nil
+	case isISBN10Shaped(c):
+		prefix12 := "978" + c[:9]
+		if !r.assigned(prefix12) {
+			return "", ErrUnassigned
+		}
+		want := checkDigit10Unchecked(c[:9])
+		isbn13 := prefix12 + string(checkDigit13Unchecked(prefix12))
+		if c[9] != want {
+			fixed := c[:9] + string(want)
+			return "", &CheckDigitError{Given: c, Corrected: fixed, ISBN13: isbn13}
+		}
+		return isbn13, nil
+	default:
+		return "", ErrNotISBN
+	}
+}
+
+// To13 cleans and validates s using r, converting a valid ISBN-10 to its 978
+// ISBN-13 and returning a valid ISBN-13 as 13 digits. Invalid shapes,
+// unassigned ranges, and mistyped check digits return ("", false).
+func (r *Ranges) To13(s string) (string, bool) {
+	isbn13, err := r.Parse(s)
+	if err != nil {
+		return "", false
+	}
+	return isbn13, true
+}
+
+// To10 cleans and validates s using r, converting a valid 978 ISBN-13 to its
+// 10-character ISBN-10 and returning a valid ISBN-10 as 10 characters. 979
+// ISBNs, invalid shapes, unassigned ranges, and mistyped check digits return
+// ("", false).
+func (r *Ranges) To10(s string) (string, bool) {
+	isbn13, err := r.Parse(s)
+	if err != nil || !strings.HasPrefix(isbn13, "978") {
+		return "", false
+	}
+	return isbn13[3:12] + string(checkDigit10Unchecked(isbn13[3:12])), true
+}
+
 // Decode parses and validates s, then decodes its structural segments using
-// [Default]. Invalid shapes and mistyped check digits return (Info{}, false).
+// [Default]. Invalid shapes, unassigned ranges, and mistyped check digits
+// return (Info{}, false).
 func Decode(s string) (Info, bool) {
 	return Default().Decode(s)
 }
 
 // Decode parses and validates s, then decodes its structural segments using r.
-// Invalid shapes and mistyped check digits return (Info{}, false).
+// Invalid shapes, unassigned ranges, and mistyped check digits return
+// (Info{}, false).
 func (r *Ranges) Decode(s string) (Info, bool) {
-	isbn13, err := Parse(s)
+	isbn13, err := r.Parse(s)
 	if err != nil {
 		return Info{}, false
 	}
@@ -209,28 +288,27 @@ func (r *Ranges) Decode(s string) (Info, bool) {
 	if strings.HasPrefix(isbn13, "978") {
 		isbn10 = isbn13[3:12] + string(checkDigit10Unchecked(isbn13[3:12]))
 	}
-	info := Info{
-		ISBN13:     isbn13,
-		ISBN10:     isbn10,
-		Hyphenated: isbn13,
-		Prefix:     isbn13[:3],
-		CheckDigit: isbn13[12:],
-		Language:   Language(isbn13),
-	}
 	prefix, grp, registrant, publication := r.parts(isbn13[:12])
-	if grp == "" {
-		return info, true
-	}
-	info.Group = grp
-	info.GroupName = r.groups[prefix+"-"+grp].name
-	if publication == "" {
-		return info, true
-	}
-	info.Assigned = true
-	info.Registrant = registrant
-	info.Publication = publication
-	info.Hyphenated = prefix + "-" + grp + "-" + registrant + "-" + publication + "-" + info.CheckDigit
-	return info, true
+	check := isbn13[12:]
+	return Info{
+		ISBN13:      isbn13,
+		ISBN10:      isbn10,
+		Hyphenated:  prefix + "-" + grp + "-" + registrant + "-" + publication + "-" + check,
+		Prefix:      prefix,
+		Group:       grp,
+		GroupName:   r.groups[prefix+"-"+grp].name,
+		Registrant:  registrant,
+		Publication: publication,
+		CheckDigit:  check,
+		Language:    Language(isbn13),
+	}, true
+}
+
+// assigned reports whether prefix12, the first 12 digits of an ISBN-13, falls
+// in a registrant range r lists, leaving at least one publication digit.
+func (r *Ranges) assigned(prefix12 string) bool {
+	_, _, _, publication := r.parts(prefix12)
+	return publication != ""
 }
 
 func (r *Ranges) parts(prefix12 string) (prefix, grp, registrant, publication string) {

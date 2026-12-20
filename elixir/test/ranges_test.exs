@@ -2,6 +2,7 @@ defmodule Bookland.RangesTest do
   use ExUnit.Case, async: true
 
   alias Bookland.{CheckDigitError, Group, ISBN, InvalidISBNError, Ranges, RangesError}
+  alias Bookland.UnassignedISBNError
 
   @custom_ranges_json """
   {
@@ -75,8 +76,7 @@ defmodule Bookland.RangesTest do
              group_name: "Custom English",
              registrant: "1414",
              publication: "3951",
-             hyphenated: "978-0-1414-3951-8",
-             assigned: true
+             hyphenated: "978-0-1414-3951-8"
            } = Bookland.decode("9780141439518", custom)
 
     assert Ranges.decode(custom, "9780141439518") == Bookland.decode("9780141439518", custom)
@@ -84,36 +84,83 @@ defmodule Bookland.RangesTest do
     assert %ISBN{
              group_name: "English language",
              registrant: "14",
-             publication: "143951",
-             assigned: true
+             publication: "143951"
            } = Bookland.decode("9780141439518")
 
     # Prefix rule matches digit "3", but "978-3" is absent from custom groups.
-    assert %ISBN{
-             isbn13: "9783161484100",
-             hyphenated: "9783161484100",
-             group: nil,
-             group_name: nil,
-             registrant: nil,
-             publication: nil,
-             assigned: false,
-             language: "de"
-           } = Ranges.decode(custom, "9783161484100")
+    assert Ranges.decode(custom, "9783161484100") == nil
 
     # Registrant rule of length 4 on 5-digit group 99992 leaves 0 publication digits -> unassigned.
-    assert %ISBN{
-             isbn13: "9789999250009",
-             hyphenated: "9789999250009",
-             group: "99992",
-             group_name: "Full Length Registrant",
-             registrant: nil,
-             publication: nil,
-             assigned: false
-           } = Ranges.decode(custom, "9789999250009")
+    assert Ranges.decode(custom, "9789999250009") == nil
 
     assert Ranges.hyphenate(custom, "9789999250009") == "9789999250009"
     assert Ranges.decode(custom, "9780141439510") == nil
     assert Ranges.hyphenate(custom, "not an isbn") == "notanisbn"
+  end
+
+  test "validity follows the ranges" do
+    custom = Ranges.from_json!(@custom_ranges_json)
+
+    # 978-3 is assigned in default/0 but absent from the custom groups.
+    german13 = "9783161484100"
+    german10 = "316148410X"
+
+    assert Bookland.valid?(german13)
+    assert Bookland.valid_13?(german13)
+    assert Bookland.valid_10?(german10)
+    assert Bookland.parse(german13) == {:ok, german13}
+    assert Bookland.to_10(german13) == german10
+    assert %ISBN{isbn13: ^german13, group: "3"} = Bookland.decode(german13)
+
+    refute Ranges.valid?(custom, german13)
+    refute Ranges.valid?(custom, german10)
+    refute Ranges.valid_13?(custom, german13)
+    refute Ranges.valid_10?(custom, german10)
+    assert Ranges.parse(custom, german13) == {:error, :unassigned}
+    assert Ranges.parse(custom, german10) == {:error, :unassigned}
+    assert Ranges.to_13(custom, german10) == nil
+    assert Ranges.to_10(custom, german13) == nil
+    assert Ranges.decode(custom, german13) == nil
+
+    err = assert_raise UnassignedISBNError, fn -> Ranges.parse!(custom, german13) end
+    assert err.input == german13
+    assert Exception.message(err) == ~s(unassigned ISBN: "9783161484100")
+
+    assert Bookland.valid_check_digit?(german13)
+    assert Bookland.valid_check_digit?(german10)
+
+    # The optional ranges argument matches the Ranges functions.
+    refute Bookland.valid?(german13, custom)
+    refute Bookland.valid_13?(german13, custom)
+    refute Bookland.valid_10?(german10, custom)
+    assert Bookland.parse(german13, custom) == {:error, :unassigned}
+    assert Bookland.to_13(german10, custom) == nil
+    assert Bookland.to_10(german13, custom) == nil
+    assert Bookland.decode(german13, custom) == nil
+    assert_raise UnassignedISBNError, fn -> Bookland.parse!(german13, custom) end
+
+    # 978-0 is assigned in both.
+    assert Ranges.valid?(custom, "9780141439518")
+    assert Ranges.valid_13?(custom, "9780141439518")
+    assert Ranges.valid_10?(custom, "0141439513")
+    refute Ranges.valid_10?(custom, "9780141439518")
+    refute Ranges.valid_13?(custom, "0141439513")
+    assert Ranges.parse(custom, "0141439513") == {:ok, "9780141439518"}
+    assert Ranges.parse!(custom, "0141439513") == "9780141439518"
+    assert Ranges.to_13(custom, "0141439513") == "9780141439518"
+    assert Ranges.to_10(custom, "9780141439518") == "0141439513"
+    assert Bookland.valid?("9780141439518", custom)
+    assert Bookland.parse!("0141439513", custom) == "9780141439518"
+
+    assert {:error, %CheckDigitError{corrected: "9780141439518"}} =
+             Ranges.parse(custom, "9780141439510")
+
+    assert_raise CheckDigitError, fn -> Ranges.parse!(custom, "9780141439510") end
+    assert_raise InvalidISBNError, fn -> Ranges.parse!(custom, "foucault") end
+
+    # A wrong check digit outside the ranges is unassigned: no correction makes it an ISBN.
+    assert Bookland.parse("9790006500018") == {:error, :unassigned}
+    assert Ranges.parse(custom, "9783161484109") == {:error, :unassigned}
   end
 
   test "from_file/1 and from_file!/1 read valid snapshots and report errors" do
@@ -206,5 +253,6 @@ defmodule Bookland.RangesTest do
              "bad check digit"
 
     assert Exception.message(%InvalidISBNError{input: nil}) == "not an ISBN"
+    assert Exception.message(%UnassignedISBNError{input: nil}) == "unassigned ISBN"
   end
 end

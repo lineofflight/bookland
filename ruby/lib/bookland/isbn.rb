@@ -119,27 +119,42 @@ module Bookland
       CHECK_DIGITS.fetch((10 - (sum % 10)) % 10)
     end
 
+    # Whether input is shaped like an ISBN-10 or a 978/979 ISBN-13 and ends in
+    # the right check digit. It never consults ranges, so it also accepts
+    # numbers the International ISBN Agency has not assigned, such as 979-0
+    # ISMNs. Use valid? to check for a real ISBN.
     #: (untyped input) -> bool
-    def self.valid_10?(input)
-      cleaned = safe_clean(input)
-      return false unless cleaned && isbn10_shaped?(cleaned)
-
-      check_digit_10(cleaned.byteslice(0, 9)) == cleaned.byteslice(9, 1)
-    end
-
-    #: (untyped input) -> bool
-    def self.valid_13?(input)
-      cleaned = safe_clean(input)
-      return false unless cleaned && isbn13_shaped?(cleaned)
-
-      check_digit_13(cleaned.byteslice(0, 12)) == cleaned.byteslice(12, 1)
-    end
-
-    #: (untyped input) -> bool
-    def self.valid?(input)
+    def self.valid_check_digit?(input)
       !canonical_13(input).nil?
     end
 
+    # Whether input is an ISBN-10 with the right check digit, inside a range
+    # that ranges lists as assigned.
+    #: (untyped input, ?ranges: Ranges) -> bool
+    def self.valid_10?(input, ranges: Ranges.default)
+      valid?(input, ranges: ranges) && clean(input).bytesize == 10
+    end
+
+    # Whether input is a 978/979 ISBN-13 with the right check digit, inside a
+    # range that ranges lists as assigned.
+    #: (untyped input, ?ranges: Ranges) -> bool
+    def self.valid_13?(input, ranges: Ranges.default)
+      valid?(input, ranges: ranges) && clean(input).bytesize == 13
+    end
+
+    # Whether input is an ISBN-10 or ISBN-13 with the right check digit, inside
+    # a range that ranges lists as assigned.
+    #: (untyped input, ?ranges: Ranges) -> bool
+    def self.valid?(input, ranges: Ranges.default)
+      raise TypeError, "ranges must be a Bookland::Ranges" unless ranges.is_a?(Ranges)
+
+      !ranges.decode(input).nil?
+    end
+
+    # Raises InvalidISBN when input is not shaped like an ISBN, UnassignedISBN
+    # when it is outside the ranges that ranges lists as assigned, and
+    # InvalidCheckDigit when it is inside one with the wrong check digit, so a
+    # correction is always an ISBN.
     #: (String input, ?ranges: Ranges) -> ISBN
     def self.parse(input, ranges: Ranges.default)
       raise TypeError, "ranges must be a Bookland::Ranges" unless ranges.is_a?(Ranges)
@@ -149,25 +164,22 @@ module Bookland
 
       if isbn13_shaped?(cleaned)
         first12 = cleaned.byteslice(0, 12)
-        expected = check_digit_13(first12)
-        if cleaned.byteslice(12, 1) != expected
-          corrected = -"#{first12}#{expected}"
-          raise InvalidCheckDigit.new(given: cleaned, corrected: corrected, isbn13: corrected)
-        end
-        ranges.send(:decode_canonical, cleaned) #: ISBN
+        isbn13 = -"#{first12}#{check_digit_13(first12)}"
+        corrected = isbn13
       elsif isbn10_shaped?(cleaned)
         first9 = cleaned.byteslice(0, 9)
-        expected10 = check_digit_10(first9)
         prefix12 = "978#{first9}"
         isbn13 = -"#{prefix12}#{check_digit_13(prefix12)}"
-        if cleaned.byteslice(9, 1) != expected10
-          corrected10 = -"#{first9}#{expected10}"
-          raise InvalidCheckDigit.new(given: cleaned, corrected: corrected10, isbn13: isbn13)
-        end
-        ranges.send(:decode_canonical, isbn13) #: ISBN
+        corrected = -"#{first9}#{check_digit_10(first9)}"
       else
         raise InvalidISBN, "invalid ISBN: #{input.inspect}"
       end
+
+      isbn = ranges.send(:decode_canonical, isbn13) #: ISBN?
+      raise UnassignedISBN, "unassigned ISBN: #{input.inspect}" unless isbn
+      raise InvalidCheckDigit.new(given: cleaned, corrected: corrected, isbn13: isbn13) unless cleaned == corrected
+
+      isbn
     end
 
     #: (String input, ?ranges: Ranges) -> String
@@ -249,27 +261,27 @@ module Bookland
 
     # @rbs isbn13: String
     # @rbs prefix: String
-    # @rbs group: String?
-    # @rbs group_name: String?
-    # @rbs registrant: String?
-    # @rbs publication: String?
+    # @rbs group: String
+    # @rbs group_name: String
+    # @rbs registrant: String
+    # @rbs publication: String
     # @rbs check_digit: String
     # @rbs return: void
     def initialize(isbn13:, prefix:, group:, group_name:, registrant:, publication:, check_digit:)
       super(
         isbn13: -String(isbn13),
         prefix: -String(prefix),
-        group: group && -String(group),
-        group_name: group_name && -String(group_name),
-        registrant: registrant && -String(registrant),
-        publication: publication && -String(publication),
+        group: -String(group),
+        group_name: -String(group_name),
+        registrant: -String(registrant),
+        publication: -String(publication),
         check_digit: -String(check_digit)
       )
     end
 
     #: (?hyphenated: bool) -> String
     def to_s(hyphenated: false)
-      return isbn13 unless hyphenated && assigned?
+      return isbn13 unless hyphenated
 
       -"#{prefix}-#{group}-#{registrant}-#{publication}-#{check_digit}"
     end
@@ -280,14 +292,9 @@ module Bookland
 
       first9 = isbn13.byteslice(3, 9)
       cd10 = self.class.check_digit_10(first9)
-      return -"#{first9}#{cd10}" unless hyphenated && assigned?
+      return -"#{first9}#{cd10}" unless hyphenated
 
       -"#{group}-#{registrant}-#{publication}-#{cd10}"
-    end
-
-    #: () -> bool
-    def assigned?
-      !publication.nil?
     end
 
     #: () -> String?

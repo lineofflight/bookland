@@ -14,6 +14,10 @@ class InvalidISBNError(BooklandError):
     """Raised when an input is not shaped like an ISBN-10 or 978/979 ISBN-13."""
 
 
+class UnassignedISBNError(BooklandError):
+    """Raised when an ISBN-shaped input is outside the assigned ranges, such as a 979-0 ISMN."""
+
+
 def _restore_invalid_check_digit_error(
     message: str,
     given: str,
@@ -29,7 +33,7 @@ def _restore_invalid_check_digit_error(
 
 
 class InvalidCheckDigitError(BooklandError):
-    """Raised when an ISBN-shaped input has an invalid check digit."""
+    """Raised when an input in an assigned range has the wrong check digit."""
 
     __slots__ = ("_corrected", "_given", "_isbn13")
 

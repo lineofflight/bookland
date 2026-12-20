@@ -21,6 +21,7 @@ from bookland import (
     InvalidCheckDigitError,
     InvalidISBNError,
     Ranges,
+    UnassignedISBNError,
 )
 
 PYTHON_ROOT = Path(__file__).resolve().parents[1]
@@ -48,7 +49,7 @@ CUSTOM_RANGES_JSON = """\
 
 class BooklandPackageTests(unittest.TestCase):
     def test_version_and_packaging_metadata(self) -> None:
-        self.assertRegex(bookland.__version__, r"\A1\.\d+\.\d+\Z")
+        self.assertRegex(bookland.__version__, r"\A2\.\d+\.\d+\Z")
         self.assertTrue(PY_TYPED_PATH.is_file())
         self.assertTrue(PYPROJECT_PATH.is_file())
 
@@ -110,11 +111,13 @@ class BooklandPackageTests(unittest.TestCase):
         with self.assertRaises((FrozenInstanceError, TypeError, AttributeError)):
             a_any.extra = "nope"
 
-        unassigned = replace(a, registrant=None, publication=None)
-        self.assertFalse(unassigned.assigned)
-        self.assertEqual("9780141439518", unassigned.hyphenated)
-        self.assertEqual("9780141439518", unassigned.format(hyphenated=True))
-        self.assertEqual("0141439513", unassigned.to_10(hyphenated=True))
+        self.assertFalse(hasattr(a, "assigned"))
+        for name in ("group", "group_name", "registrant", "publication"):
+            self.assertEqual("str", ISBN.__annotations__[name])
+
+        hand_built = replace(a, registrant="1414", publication="3951")
+        self.assertEqual("978-0-1414-3951-8", hand_built.hyphenated)
+        self.assertEqual("0-1414-3951-3", hand_built.to_10(hyphenated=True))
 
     def test_isbn_formatting_and_to_10(self) -> None:
         isbn = bookland.parse("0-8044-2957-x")
@@ -135,24 +138,28 @@ class BooklandPackageTests(unittest.TestCase):
         self.assertIsNone(isbn_979.to_10())
         self.assertIsNone(isbn_979.to_10(hyphenated=True))
 
-        unassigned_reg = bookland.parse("9786270000001")
-        self.assertFalse(unassigned_reg.assigned)
-        self.assertEqual("9786270000001", unassigned_reg.hyphenated)
-        self.assertEqual("9786270000001", unassigned_reg.format(hyphenated=True))
-        self.assertEqual("6270000009", unassigned_reg.to_10())
-        self.assertEqual("6270000009", unassigned_reg.to_10(hyphenated=True))
-
-        unassigned_grp = bookland.parse("9786990000008")
-        self.assertFalse(unassigned_grp.assigned)
-        self.assertIsNone(unassigned_grp.group)
-        self.assertIsNone(unassigned_grp.group_name)
-        self.assertEqual("9786990000008", unassigned_grp.hyphenated)
-        self.assertEqual("6990000007", unassigned_grp.to_10(hyphenated=True))
+        # Unassigned registrant, then unassigned group.
+        for unassigned in ("9786270000001", "9786990000008"):
+            with self.subTest(unassigned=unassigned):
+                with self.assertRaises(UnassignedISBNError):
+                    bookland.parse(unassigned)
+                self.assertIsNone(bookland.decode(unassigned))
 
     def test_error_hierarchy_attributes_and_pickling(self) -> None:
         self.assertTrue(issubclass(BooklandError, ValueError))
         self.assertTrue(issubclass(InvalidISBNError, BooklandError))
         self.assertTrue(issubclass(InvalidCheckDigitError, BooklandError))
+        self.assertTrue(issubclass(UnassignedISBNError, BooklandError))
+        self.assertFalse(issubclass(UnassignedISBNError, InvalidISBNError))
+        self.assertFalse(issubclass(InvalidISBNError, UnassignedISBNError))
+
+        with self.assertRaises(UnassignedISBNError) as unassigned_ctx:
+            bookland.parse("979-0-0065-0001-7")
+        unassigned_err = unassigned_ctx.exception
+        self.assertIn("979-0-0065-0001-7", str(unassigned_err))
+        restored_unassigned = pickle.loads(pickle.dumps(unassigned_err))
+        self.assertIsInstance(restored_unassigned, UnassignedISBNError)
+        self.assertEqual(str(unassigned_err), str(restored_unassigned))
 
         with self.assertRaises(InvalidCheckDigitError) as ctx:
             bookland.parse("0-8044-2957-3")
@@ -181,13 +188,14 @@ class BooklandPackageTests(unittest.TestCase):
             "import bookland\n"
             "import bookland.ranges as rmod\n"
             "assert rmod._default_ranges is None, 'loaded eagerly'\n"
-            "assert bookland.valid('9780141439518') and rmod._default_ranges is None\n"
-            "assert bookland.to_13('0141439513') == '9780141439518'\n"
+            "assert bookland.valid_check_digit('9780141439518')\n"
             "assert rmod._default_ranges is None\n"
-            "assert bookland.to_10('9780141439518') == '0141439513'\n"
+            "assert bookland.check_digit_13('978014143951') == '8'\n"
             "assert rmod._default_ranges is None\n"
             "assert bookland.language('9780141439518') == 'en'\n"
             "assert rmod._default_ranges is None\n"
+            "assert bookland.valid('9780141439518')\n"
+            "assert rmod._default_ranges is not None, 'valid ignored ranges'\n"
             "r1 = bookland.Ranges.default()\n"
             "r2 = bookland.Ranges.default()\n"
             "assert r1 is r2, 'not singleton'\n"
@@ -242,7 +250,6 @@ class BooklandPackageTests(unittest.TestCase):
         )
 
         parsed_custom = bookland.parse("9786990000008", ranges=custom_str)
-        self.assertTrue(parsed_custom.assigned)
         self.assertEqual("699", parsed_custom.group)
         self.assertEqual("Custom Group", parsed_custom.group_name)
         self.assertEqual("00", parsed_custom.registrant)
@@ -266,7 +273,74 @@ class BooklandPackageTests(unittest.TestCase):
         self.assertIs(default_before, Ranges.default())
         self.assertEqual(default_serial, Ranges.default().serial)
         self.assertEqual("978-0-14-143951-8", bookland.hyphenate("9780141439518"))
-        self.assertFalse(bookland.parse("9786990000008").assigned)
+        with self.assertRaises(UnassignedISBNError):
+            bookland.parse("9786990000008")
+
+    def test_validity_follows_ranges(self) -> None:
+        custom = Ranges.from_json(CUSTOM_RANGES_JSON)
+
+        # 978-3 is assigned in Ranges.default() but absent from the custom ranges.
+        german13, german10 = "9783161484100", "316148410X"
+        self.assertTrue(bookland.valid(german13))
+        self.assertTrue(bookland.valid_13(german13))
+        self.assertTrue(bookland.valid_10(german10))
+        self.assertEqual(german13, bookland.to_13(german10))
+        self.assertEqual(german10, bookland.to_10(german13))
+        self.assertEqual("978-3-16-148410-0", bookland.parse(german13).hyphenated)
+
+        for given in (german13, german10):
+            with self.subTest(given=given):
+                self.assertTrue(bookland.valid_check_digit(given))
+                self.assertFalse(custom.valid(given))
+                self.assertFalse(bookland.valid(given, ranges=custom))
+                self.assertIsNone(custom.to_13(given))
+                self.assertIsNone(bookland.to_13(given, ranges=custom))
+                self.assertIsNone(custom.to_10(given))
+                self.assertIsNone(bookland.to_10(given, ranges=custom))
+                self.assertIsNone(custom.decode(given))
+                self.assertIsNone(bookland.decode(given, ranges=custom))
+                with self.assertRaises(UnassignedISBNError):
+                    custom.parse(given)
+                with self.assertRaises(UnassignedISBNError):
+                    bookland.parse(given, ranges=custom)
+                with self.assertRaises(UnassignedISBNError):
+                    ISBN.parse(given, ranges=custom)
+        self.assertFalse(custom.valid_13(german13))
+        self.assertFalse(bookland.valid_13(german13, ranges=custom))
+        self.assertFalse(custom.valid_10(german10))
+        self.assertFalse(bookland.valid_10(german10, ranges=custom))
+
+        # 978-0 is assigned in both.
+        english13, english10 = "9780141439518", "0141439513"
+        for ranges in (custom, Ranges.default()):
+            with self.subTest(serial=ranges.serial):
+                self.assertTrue(ranges.valid(english13))
+                self.assertTrue(ranges.valid(english10))
+                self.assertTrue(ranges.valid_13(english13))
+                self.assertFalse(ranges.valid_13(english10))
+                self.assertTrue(ranges.valid_10(english10))
+                self.assertFalse(ranges.valid_10(english13))
+                self.assertEqual(english13, ranges.to_13(english10))
+                self.assertEqual(english10, ranges.to_10(english13))
+                parsed = ranges.parse(english10)
+                self.assertEqual(english13, parsed.isbn13)
+                self.assertEqual(parsed, ranges.decode(english13))
+                with self.assertRaises(InvalidCheckDigitError) as ctx:
+                    ranges.parse("9780141439510")
+                self.assertEqual(english13, ctx.exception.corrected)
+        self.assertTrue(bookland.valid(english13, ranges=custom))
+        self.assertEqual("1414", custom.parse(english13).registrant)
+
+        # A wrong check digit outside the ranges is unassigned: no correction makes it an ISBN.
+        for given in ("9790006500018", german13[:12] + "9", "3161484100"):
+            with self.subTest(given=given):
+                self.assertFalse(bookland.valid_check_digit(given))
+                with self.assertRaises(UnassignedISBNError):
+                    custom.parse(given)
+        with self.assertRaises(UnassignedISBNError):
+            bookland.parse("9790006500018")
+        with self.assertRaises(InvalidCheckDigitError):
+            bookland.parse("3161484100")
 
     def test_invalid_inputs_and_malformed_ranges(self) -> None:
         bad_str = cast("Any", None)
@@ -275,6 +349,12 @@ class BooklandPackageTests(unittest.TestCase):
         self.assertFalse(bookland.valid(bad_str))
         self.assertFalse(bookland.valid_10(bad_str))
         self.assertFalse(bookland.valid_13(bad_str))
+        self.assertFalse(bookland.valid_check_digit(bad_str))
+        self.assertFalse(Ranges.default().valid(bad_str))
+        self.assertFalse(Ranges.default().valid_10(bad_str))
+        self.assertFalse(Ranges.default().valid_13(bad_str))
+        self.assertIsNone(Ranges.default().to_13(bad_str))
+        self.assertIsNone(Ranges.default().to_10(bad_str))
         self.assertIsNone(bookland.check_digit_10(bad_str))
         self.assertIsNone(bookland.check_digit_13(bad_str))
         self.assertIsNone(bookland.to_13(bad_str))
@@ -285,6 +365,8 @@ class BooklandPackageTests(unittest.TestCase):
 
         with self.assertRaises(InvalidISBNError):
             bookland.parse(bad_str)
+        with self.assertRaises(InvalidISBNError):
+            Ranges.default().parse(bad_str)
         with self.assertRaises(TypeError):
             bookland.clean(bad_str)
         with self.assertRaises(TypeError):
@@ -295,6 +377,15 @@ class BooklandPackageTests(unittest.TestCase):
             bookland.hyphenate("9780141439518", ranges=bad_ranges)
         with self.assertRaises(TypeError):
             bookland.decode("9780141439518", ranges=bad_ranges)
+        for fn in (
+            bookland.valid,
+            bookland.valid_10,
+            bookland.valid_13,
+            bookland.to_13,
+            bookland.to_10,
+        ):
+            with self.subTest(fn=fn.__name__), self.assertRaises(TypeError):
+                fn("9780141439518", ranges=bad_ranges)
         with self.assertRaises(TypeError):
             Ranges()
 

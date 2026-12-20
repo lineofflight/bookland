@@ -6,8 +6,9 @@ import java.util.Optional;
  * Pure ISBN-10 and ISBN-13 operations: cleaning, check digits, validation, parsing, conversion,
  * hyphenation, decoding, and registration-group language inference.
  *
- * <p>Every method is stateless and thread-safe. {@link #hyphenate(String)} and {@link
- * #decode(String)} use the embedded {@link Ranges#defaultRanges()} snapshot.
+ * <p>Every method is stateless and thread-safe. Validation, parsing, conversion, hyphenation, and
+ * decoding use the embedded {@link Ranges#defaultRanges()} snapshot. The same operations are
+ * available on a {@link Ranges} value for another snapshot.
  */
 public final class Bookland {
   private Bookland() {}
@@ -62,34 +63,50 @@ public final class Bookland {
   }
 
   /**
-   * Cleans {@code input} and reports whether it is a valid ISBN-10.
+   * Cleans {@code input} and reports whether it is shaped like an ISBN-10 or a {@code 978}/{@code
+   * 979} ISBN-13 and ends in the right check digit. Does not consult the range table, so it also
+   * accepts numbers the International ISBN Agency has not assigned, such as {@code 979-0} ISMNs.
+   * Use {@link #valid(String)} to check for a real ISBN.
+   *
+   * @param input text to check
+   * @return whether the input has ISBN shape and the right check digit
+   */
+  public static boolean validCheckDigit(String input) {
+    String c = clean(input);
+    return hasCheckDigit10(c) || hasCheckDigit13(c);
+  }
+
+  /**
+   * Cleans {@code input} and reports whether it is a valid ISBN-10: one with the right check digit,
+   * inside a range the embedded range table lists as assigned.
    *
    * @param input text to check
    * @return whether the input is a valid ISBN-10
    */
   public static boolean valid10(String input) {
-    return isValid10(clean(input));
+    return Ranges.defaultRanges().valid10(input);
   }
 
   /**
-   * Cleans {@code input} and reports whether it is a valid {@code 978} or {@code 979} ISBN-13.
+   * Cleans {@code input} and reports whether it is a valid {@code 978} or {@code 979} ISBN-13: one
+   * with the right check digit, inside a range the embedded range table lists as assigned.
    *
    * @param input text to check
    * @return whether the input is a valid ISBN-13
    */
   public static boolean valid13(String input) {
-    return isValid13(clean(input));
+    return Ranges.defaultRanges().valid13(input);
   }
 
   /**
-   * Cleans {@code input} and reports whether it is a valid ISBN-10 or ISBN-13.
+   * Cleans {@code input} and reports whether it is a valid ISBN-10 or ISBN-13: one with the right
+   * check digit, inside a range the embedded range table lists as assigned.
    *
    * @param input text to check
    * @return whether the input is a valid ISBN
    */
   public static boolean valid(String input) {
-    String c = clean(input);
-    return isValid10(c) || isValid13(c);
+    return Ranges.defaultRanges().valid(input);
   }
 
   /**
@@ -98,60 +115,35 @@ public final class Bookland {
    *
    * @param input an ISBN-10 or ISBN-13, optionally labelled and hyphenated
    * @return the canonical ISBN-13
-   * @throws InvalidCheckDigitException if the input is shaped like an ISBN but its check digit is
-   *     wrong
    * @throws InvalidIsbnException if the input is not shaped like an ISBN
+   * @throws UnassignedIsbnException if the input is outside the ranges the embedded range table
+   *     lists as assigned
+   * @throws InvalidCheckDigitException if the input is inside an assigned range but its check digit
+   *     is wrong
    */
   public static String parse(String input) {
-    String c = clean(input);
-    if (isIsbn13Shaped(c)) {
-      String isbn13 = c.substring(0, 12) + checkChar13(c);
-      if (!isbn13.equals(c)) {
-        throw new InvalidCheckDigitException(c, isbn13, isbn13);
-      }
-      return c;
-    }
-    if (isIsbn10Shaped(c)) {
-      String corrected = c.substring(0, 9) + checkChar10(c, 0);
-      String isbn13 = "978" + c.substring(0, 9);
-      isbn13 += checkChar13(isbn13);
-      if (!corrected.equals(c)) {
-        throw new InvalidCheckDigitException(c, corrected, isbn13);
-      }
-      return isbn13;
-    }
-    throw new InvalidIsbnException();
+    return Ranges.defaultRanges().parse(input);
   }
 
   /**
    * Converts a valid ISBN-10 to its {@code 978} ISBN-13, or returns a valid ISBN-13 cleaned.
    *
    * @param input an ISBN-10 or ISBN-13
-   * @return the ISBN-13, or empty for invalid shapes or bad check digits
+   * @return the ISBN-13, or empty for invalid shapes, unassigned ranges, or bad check digits
    */
   public static Optional<String> to13(String input) {
-    try {
-      return Optional.of(parse(input));
-    } catch (BooklandException e) {
-      return Optional.empty();
-    }
+    return Ranges.defaultRanges().to13(input);
   }
 
   /**
    * Converts a valid {@code 978} ISBN-13 to its ISBN-10, or returns a valid ISBN-10 cleaned.
    *
    * @param input an ISBN-10 or ISBN-13
-   * @return the ISBN-10, or empty for {@code 979} ISBNs, invalid shapes, or bad check digits
+   * @return the ISBN-10, or empty for {@code 979} ISBNs, invalid shapes, unassigned ranges, or bad
+   *     check digits
    */
   public static Optional<String> to10(String input) {
-    String c = clean(input);
-    if (isValid10(c)) {
-      return Optional.of(c);
-    }
-    if (isValid13(c) && c.startsWith("978")) {
-      return Optional.of(c.substring(3, 12) + checkChar10(c, 3));
-    }
-    return Optional.empty();
+    return Ranges.defaultRanges().to10(input);
   }
 
   /**
@@ -170,7 +162,7 @@ public final class Bookland {
    * Parses {@code input} and decodes its canonical ISBN-13 against the embedded range table.
    *
    * @param input an ISBN-10 or ISBN-13
-   * @return the decoded ISBN, or empty for non-ISBN inputs and bad check digits
+   * @return the decoded ISBN, or empty for non-ISBN inputs, unassigned ranges, and bad check digits
    */
   public static Optional<Isbn> decode(String input) {
     return Ranges.defaultRanges().decode(input);
@@ -267,11 +259,11 @@ public final class Bookland {
     return isDigit(last) || last == 'X';
   }
 
-  private static boolean isValid10(String c) {
+  static boolean hasCheckDigit10(String c) {
     return isIsbn10Shaped(c) && c.charAt(9) == checkChar10(c, 0);
   }
 
-  private static boolean isValid13(String c) {
+  static boolean hasCheckDigit13(String c) {
     return isIsbn13Shaped(c) && c.charAt(12) == checkChar13(c);
   }
 
@@ -286,7 +278,7 @@ public final class Bookland {
   }
 
   // Check digit for the first twelve digits.
-  private static char checkChar13(String digits) {
+  static char checkChar13(String digits) {
     int sum = 0;
     for (int i = 0; i < 12; i++) {
       int d = digits.charAt(i) - '0';

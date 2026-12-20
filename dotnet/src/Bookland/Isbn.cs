@@ -59,7 +59,7 @@ public sealed record Isbn
         ["978986"] = "zh",
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
-    internal Isbn(string isbn13, string? group, string? groupName, string? registrant, string? publication)
+    internal Isbn(string isbn13, string group, string groupName, string registrant, string publication)
     {
         Isbn13 = isbn13;
         Prefix = isbn13.Substring(0, 3);
@@ -76,29 +76,26 @@ public sealed record Isbn
     /// <summary>The 10-character ISBN-10, or <c>null</c> for <c>979</c> ISBNs.</summary>
     public string? Isbn10 => To10();
 
-    /// <summary>The hyphenated ISBN-13, or the plain ISBN-13 when its group or registrant is unassigned.</summary>
+    /// <summary>The hyphenated ISBN-13, such as <c>978-0-14-143951-8</c>.</summary>
     public string Hyphenated => Format(hyphenated: true);
 
     /// <summary>The GS1 prefix: <c>978</c> or <c>979</c>.</summary>
     public string Prefix { get; }
 
-    /// <summary>The registration group, such as <c>0</c> or <c>627</c>, or <c>null</c> when unassigned.</summary>
-    public string? Group { get; }
+    /// <summary>The registration group, such as <c>0</c> or <c>627</c>.</summary>
+    public string Group { get; }
 
-    /// <summary>The registration group's Agency name, such as <c>English language</c>, or <c>null</c> when unassigned.</summary>
-    public string? GroupName { get; }
+    /// <summary>The registration group's Agency name, such as <c>English language</c>.</summary>
+    public string GroupName { get; }
 
-    /// <summary>The registrant element, such as <c>14</c>, or <c>null</c> when unassigned.</summary>
-    public string? Registrant { get; }
+    /// <summary>The registrant element, such as <c>14</c>.</summary>
+    public string Registrant { get; }
 
-    /// <summary>The publication element, such as <c>143951</c>, or <c>null</c> when the registrant is unassigned.</summary>
-    public string? Publication { get; }
+    /// <summary>The publication element, such as <c>143951</c>.</summary>
+    public string Publication { get; }
 
     /// <summary>The ISBN-13 check digit (13th character).</summary>
     public string CheckDigit { get; }
-
-    /// <summary>Whether both group and registrant ranges match, leaving at least one publication digit.</summary>
-    public bool Assigned => Publication is not null;
 
     /// <summary>The ISO 639-1 code of a single-language registration group, or <c>null</c>.</summary>
     public string? Language => LanguageOf(Isbn13);
@@ -108,20 +105,15 @@ public sealed record Isbn
     public override string ToString() => Isbn13;
 
     /// <summary>Formats the ISBN-13, optionally hyphenated.</summary>
-    /// <param name="hyphenated">Whether to hyphenate; ignored when the ISBN is unassigned.</param>
+    /// <param name="hyphenated">Whether to hyphenate.</param>
     /// <returns>The formatted ISBN-13.</returns>
     public string Format(bool hyphenated = false)
     {
-        if (!hyphenated || !Assigned)
-        {
-            return Isbn13;
-        }
-
-        return $"{Prefix}-{Group}-{Registrant}-{Publication}-{CheckDigit}";
+        return hyphenated ? $"{Prefix}-{Group}-{Registrant}-{Publication}-{CheckDigit}" : Isbn13;
     }
 
     /// <summary>Converts to ISBN-10, optionally hyphenated.</summary>
-    /// <param name="hyphenated">Whether to hyphenate; ignored when the ISBN is unassigned.</param>
+    /// <param name="hyphenated">Whether to hyphenate.</param>
     /// <returns>The ISBN-10, or <c>null</c> for <c>979</c> ISBNs.</returns>
     public string? To10(bool hyphenated = false)
     {
@@ -132,12 +124,7 @@ public sealed record Isbn
 
         var first9 = Isbn13.Substring(3, 9);
         var checkDigit = CheckDigit10(first9);
-        if (!hyphenated || !Assigned)
-        {
-            return first9 + checkDigit;
-        }
-
-        return $"{Group}-{Registrant}-{Publication}-{checkDigit}";
+        return hyphenated ? $"{Group}-{Registrant}-{Publication}-{checkDigit}" : first9 + checkDigit;
     }
 
     /// <summary>
@@ -211,99 +198,75 @@ public sealed record Isbn
         return DigitString((10 - (sum % 10)) % 10);
     }
 
-    /// <summary>Reports whether the cleaned input is a valid ISBN-10.</summary>
+    /// <summary>
+    /// Reports whether the cleaned input is shaped like an ISBN-10 or a <c>978</c> or <c>979</c> ISBN-13 and ends
+    /// in the right check digit. It never consults the range table, so it also accepts numbers the International
+    /// ISBN Agency has not assigned, such as <c>979-0</c> ISMNs. Use <see cref="Valid"/> to check for a real ISBN.
+    /// </summary>
     /// <param name="input">The input to check.</param>
-    /// <returns><c>true</c> when valid.</returns>
-    public static bool Valid10(string? input)
+    /// <returns><c>true</c> when the shape and check digit are right.</returns>
+    public static bool ValidCheckDigit(string? input)
     {
         if (input is null)
         {
             return false;
         }
-
-        var cleaned = Clean(input);
-        return IsIsbn10Shaped(cleaned) && CheckDigit10(cleaned.Substring(0, 9))![0] == cleaned[9];
-    }
-
-    /// <summary>Reports whether the cleaned input is a valid <c>978</c> or <c>979</c> ISBN-13.</summary>
-    /// <param name="input">The input to check.</param>
-    /// <returns><c>true</c> when valid.</returns>
-    public static bool Valid13(string? input)
-    {
-        if (input is null)
-        {
-            return false;
-        }
-
-        var cleaned = Clean(input);
-        return IsIsbn13Shaped(cleaned) && CheckDigit13(cleaned.Substring(0, 12))![0] == cleaned[12];
-    }
-
-    /// <summary>Reports whether the cleaned input is a valid ISBN-10 or ISBN-13.</summary>
-    /// <param name="input">The input to check.</param>
-    /// <returns><c>true</c> when valid.</returns>
-    public static bool Valid(string? input) => Valid10(input) || Valid13(input);
-
-    /// <summary>Parses an ISBN-10 or ISBN-13 into a canonical, decoded <see cref="Isbn"/>.</summary>
-    /// <param name="input">The input to parse.</param>
-    /// <param name="ranges">The range table to decode against; defaults to <see cref="Ranges.Default"/>.</param>
-    /// <returns>The decoded ISBN.</returns>
-    /// <exception cref="InvalidIsbnException">The input is not shaped like an ISBN.</exception>
-    /// <exception cref="InvalidCheckDigitException">The input is shaped like an ISBN but its check digit is wrong.</exception>
-    public static Isbn Parse(string input, Ranges? ranges = null)
-    {
-        ArgumentNullException.ThrowIfNull(input);
-        ranges ??= Ranges.Default;
 
         var cleaned = Clean(input);
         if (IsIsbn13Shaped(cleaned))
         {
-            var first12 = cleaned.Substring(0, 12);
-            var expected = CheckDigit13(first12)!;
-            if (cleaned[12] != expected[0])
-            {
-                var corrected = first12 + expected;
-                throw new InvalidCheckDigitException(cleaned, corrected, corrected);
-            }
-
-            return ranges.DecodeCanonical(cleaned);
+            return CheckDigit13(cleaned.Substring(0, 12))![0] == cleaned[12];
         }
 
-        if (IsIsbn10Shaped(cleaned))
-        {
-            var first9 = cleaned.Substring(0, 9);
-            var expected = CheckDigit10(first9)!;
-            var isbn13 = Isbn10To13(first9);
-            if (cleaned[9] != expected[0])
-            {
-                throw new InvalidCheckDigitException(cleaned, first9 + expected, isbn13);
-            }
-
-            return ranges.DecodeCanonical(isbn13);
-        }
-
-        throw new InvalidIsbnException($"Invalid ISBN: \"{input}\"");
+        return IsIsbn10Shaped(cleaned) && CheckDigit10(cleaned.Substring(0, 9))![0] == cleaned[9];
     }
+
+    /// <summary>
+    /// Reports whether the cleaned input is a valid ISBN-10: one with the right check digit, in an assigned range.
+    /// </summary>
+    /// <param name="input">The input to check.</param>
+    /// <param name="ranges">The range table to check against; defaults to <see cref="Ranges.Default"/>.</param>
+    /// <returns><c>true</c> when valid.</returns>
+    public static bool Valid10(string? input, Ranges? ranges = null) => (ranges ?? Ranges.Default).Valid10(input);
+
+    /// <summary>
+    /// Reports whether the cleaned input is a valid <c>978</c> or <c>979</c> ISBN-13: one with the right check
+    /// digit, in an assigned range.
+    /// </summary>
+    /// <param name="input">The input to check.</param>
+    /// <param name="ranges">The range table to check against; defaults to <see cref="Ranges.Default"/>.</param>
+    /// <returns><c>true</c> when valid.</returns>
+    public static bool Valid13(string? input, Ranges? ranges = null) => (ranges ?? Ranges.Default).Valid13(input);
+
+    /// <summary>
+    /// Reports whether the cleaned input is a valid ISBN-10 or ISBN-13: one with the right check digit, in an
+    /// assigned range.
+    /// </summary>
+    /// <param name="input">The input to check.</param>
+    /// <param name="ranges">The range table to check against; defaults to <see cref="Ranges.Default"/>.</param>
+    /// <returns><c>true</c> when valid.</returns>
+    public static bool Valid(string? input, Ranges? ranges = null) => (ranges ?? Ranges.Default).Valid(input);
+
+    /// <summary>Parses an ISBN-10 or ISBN-13 into a canonical, decoded <see cref="Isbn"/>.</summary>
+    /// <param name="input">The input to parse.</param>
+    /// <param name="ranges">The range table to parse against; defaults to <see cref="Ranges.Default"/>.</param>
+    /// <returns>The decoded ISBN.</returns>
+    /// <exception cref="InvalidIsbnException">The input is not shaped like an ISBN.</exception>
+    /// <exception cref="UnassignedIsbnException">The input is outside the assigned ranges.</exception>
+    /// <exception cref="InvalidCheckDigitException">The input is in an assigned range but its check digit is wrong.</exception>
+    public static Isbn Parse(string input, Ranges? ranges = null) => (ranges ?? Ranges.Default).Parse(input);
 
     /// <summary>Converts a valid ISBN-10 or ISBN-13 to its 13-digit ISBN-13.</summary>
     /// <param name="input">The input to convert.</param>
+    /// <param name="ranges">The range table to validate against; defaults to <see cref="Ranges.Default"/>.</param>
     /// <returns>The ISBN-13, or <c>null</c> for invalid input.</returns>
-    public static string? To13(string? input) => Canonical13(input);
+    public static string? To13(string? input, Ranges? ranges = null) => (ranges ?? Ranges.Default).To13(input);
 
     /// <summary>Converts a valid ISBN-10 or <c>978</c> ISBN-13 to its 10-character ISBN-10.</summary>
     /// <param name="input">The input to convert.</param>
+    /// <param name="ranges">The range table to validate against; defaults to <see cref="Ranges.Default"/>.</param>
     /// <returns>The ISBN-10, or <c>null</c> for <c>979</c> ISBNs and invalid input.</returns>
-    public static string? To10(string? input)
-    {
-        var isbn13 = Canonical13(input);
-        if (isbn13 is null || !isbn13.StartsWith("978", StringComparison.Ordinal))
-        {
-            return null;
-        }
-
-        var first9 = isbn13.Substring(3, 9);
-        return first9 + CheckDigit10(first9);
-    }
+    public static string? To10(string? input, Ranges? ranges = null) => (ranges ?? Ranges.Default).To10(input);
 
     /// <summary>
     /// Hyphenates an ISBN-10- or ISBN-13-shaped input using the range table, without checking its check digit.
@@ -316,7 +279,7 @@ public sealed record Isbn
     /// <summary>Parses and decodes a valid ISBN-10 or ISBN-13.</summary>
     /// <param name="input">The input to decode.</param>
     /// <param name="ranges">The range table to decode against; defaults to <see cref="Ranges.Default"/>.</param>
-    /// <returns>The decoded ISBN, or <c>null</c> for invalid input or bad check digits.</returns>
+    /// <returns>The decoded ISBN, or <c>null</c> for invalid shapes, unassigned ranges, or bad check digits.</returns>
     public static Isbn? Decode(string? input, Ranges? ranges = null) => (ranges ?? Ranges.Default).Decode(input);
 
     /// <summary>
@@ -360,34 +323,6 @@ public sealed record Isbn
         }
 
         return IsIsbn10Shaped(cleaned) ? "978" + cleaned.Substring(0, 9) + "0" : null;
-    }
-
-    internal static string? Canonical13(string? input)
-    {
-        if (input is null)
-        {
-            return null;
-        }
-
-        var cleaned = Clean(input);
-        if (IsIsbn13Shaped(cleaned))
-        {
-            return CheckDigit13(cleaned.Substring(0, 12))![0] == cleaned[12] ? cleaned : null;
-        }
-
-        if (IsIsbn10Shaped(cleaned))
-        {
-            var first9 = cleaned.Substring(0, 9);
-            return CheckDigit10(first9)![0] == cleaned[9] ? Isbn10To13(first9) : null;
-        }
-
-        return null;
-    }
-
-    private static string Isbn10To13(string first9)
-    {
-        var first12 = "978" + first9;
-        return first12 + CheckDigit13(first12);
     }
 
     // Length of a leading (?i)\A[ \t\n\f\r]*isbn(?:-?1[03])?[ \t\n\f\r]*:? label, or 0 when absent.

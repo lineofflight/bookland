@@ -10,17 +10,22 @@ For live book metadata, edition records, and library catalogue lookups, see [isb
 
 - Clean formatted strings, labels (`ISBN`, `ISBN-10`, `ISBN-13`), spaces, and ASCII or Unicode hyphens.
 - Compute and verify ISBN-10 and ISBN-13 check digits.
-- Parse any ISBN-10 or ISBN-13 to canonical ISBN-13, distinguishing non-ISBN inputs from mistyped check digits (`given`, `corrected`, `isbn13`).
+- Validate against the assigned ranges, so that a well-formed number no agency has given out, such as a `979-0` ISMN for printed music, is not taken for an ISBN.
+- Parse any ISBN-10 or ISBN-13 to canonical ISBN-13, distinguishing non-ISBN inputs, unassigned numbers, and mistyped check digits (`given`, `corrected`, `isbn13`).
 - Convert between ISBN-10 and `978` ISBN-13.
 - Hyphenate ISBN-10 and ISBN-13 values according to official International ISBN Agency registration group and registrant ranges.
 - List the registration groups in a range snapshot, with their Agency names.
-- Decode an ISBN into its prefix, registration group and Agency name, registrant, publication element, check digit, assignment status, and registration-group language (ISO 639-1).
+- Decode an ISBN into its prefix, registration group and Agency name, registrant, publication element, check digit, and registration-group language (ISO 639-1).
+
+## Validity
+
+A number is valid only when it has the right check digit and falls in a range the International ISBN Agency has assigned. Validity therefore depends on the range snapshot: a number in a newly assigned range is invalid until you update the package or load a fresher `ranges.json`. Every package also has a check that looks at shape and check digit alone (`valid_check_digit`, named to suit each language).
 
 ## Packages
 
 | Language | Path | Package |
 | --- | --- | --- |
-| [Go](go/README.md) | `go/` | `github.com/lineofflight/bookland/go` |
+| [Go](go/README.md) | `go/` | `github.com/lineofflight/bookland/go/v2` |
 | [Ruby](ruby/README.md) | `ruby/` | `bookland` |
 | [Python](python/README.md) | `python/` | `bookland` |
 | [JavaScript / TypeScript](js/README.md) | `js/` | `@lineofflight/bookland` |

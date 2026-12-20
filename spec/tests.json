@@ -54,6 +54,9 @@
     {"input": "0-8044-2957-x", "expected": true},
     {"input": "ISBN-10: 1-56792-123-X", "expected": true},
     {"input": "0000000000", "expected": true},
+    {"input": "6270000009", "expected": false},
+    {"input": "6990000007", "expected": false},
+    {"input": "999000000X", "expected": false},
     {"input": "0141439510", "expected": false},
     {"input": "0804429570", "expected": false},
     {"input": "X141439513", "expected": false},
@@ -72,6 +75,11 @@
     {"input": "9798886451740", "expected": true},
     {"input": "979-10-375-0000-7", "expected": true},
     {"input": "978\u20100\u201014\u2010143951\u20108", "expected": true},
+    {"input": "9790006500017", "expected": false},
+    {"input": "9796500000008", "expected": false},
+    {"input": "9786270000001", "expected": false},
+    {"input": "9786110000000", "expected": false},
+    {"input": "9786990000008", "expected": false},
     {"input": "9780141439519", "expected": false},
     {"input": "9798886451741", "expected": false},
     {"input": "978-0-14-143951-X", "expected": false},
@@ -91,6 +99,11 @@
     {"input": "0141439513", "expected": true},
     {"input": "0-8044-2957-x", "expected": true},
     {"input": "ISBN: 0141439513", "expected": true},
+    {"input": "9790006500017", "expected": false},
+    {"input": "9796500000008", "expected": false},
+    {"input": "9786270000001", "expected": false},
+    {"input": "9786990000008", "expected": false},
+    {"input": "6270000009", "expected": false},
     {"input": "9780141439510", "expected": false},
     {"input": "0141439510", "expected": false},
     {"input": "978-0-14-143951-X", "expected": false},
@@ -101,6 +114,32 @@
     {"input": "B00TEST123", "expected": false},
     {"input": "9780141439518\n", "expected": false},
     {"input": "\uff19\uff17\uff18\uff10\uff11\uff14\uff11\uff14\uff13\uff19\uff15\uff11\uff18", "expected": false},
+    {"input": "foucault", "expected": false},
+    {"input": "", "expected": false}
+  ],
+  "valid_check_digit": [
+    {"input": "9780141439518", "expected": true},
+    {"input": "978-0-14-143951-8", "expected": true},
+    {"input": "9798886451740", "expected": true},
+    {"input": "0141439513", "expected": true},
+    {"input": "0-8044-2957-x", "expected": true},
+    {"input": "ISBN: 0141439513", "expected": true},
+    {"input": "9790006500017", "expected": true},
+    {"input": "9796500000008", "expected": true},
+    {"input": "9786270000001", "expected": true},
+    {"input": "9786990000008", "expected": true},
+    {"input": "6270000009", "expected": true},
+    {"input": "999000000X", "expected": true},
+    {"input": "9780141439510", "expected": false},
+    {"input": "0141439510", "expected": false},
+    {"input": "9790006500018", "expected": false},
+    {"input": "978-0-14-143951-X", "expected": false},
+    {"input": "5012345678900", "expected": false},
+    {"input": "9771234567003", "expected": false},
+    {"input": "97801414395", "expected": false},
+    {"input": "978014143951800", "expected": false},
+    {"input": "B00TEST123", "expected": false},
+    {"input": "9780141439518\n", "expected": false},
     {"input": "foucault", "expected": false},
     {"input": "", "expected": false}
   ],
@@ -131,6 +170,16 @@
     {"input": "978-0-14-143951-X", "status": "not_isbn"},
     {"input": "9780141439518\n", "status": "not_isbn"},
     {"input": "\uff19\uff17\uff18\uff10\uff11\uff14\uff11\uff14\uff13\uff19\uff15\uff11\uff18", "status": "not_isbn"},
+    {"input": "9790006500017", "status": "unassigned"},
+    {"input": "9790006500018", "status": "unassigned"},
+    {"input": "979-0-0065-0001-7", "status": "unassigned"},
+    {"input": "9796500000008", "status": "unassigned"},
+    {"input": "9786270000001", "status": "unassigned"},
+    {"input": "9786110000000", "status": "unassigned"},
+    {"input": "9786990000008", "status": "unassigned"},
+    {"input": "6270000009", "status": "unassigned"},
+    {"input": "6270000000", "status": "unassigned"},
+    {"input": "999000000X", "status": "unassigned"},
     {"input": "9780141439510", "status": "check_digit", "given": "9780141439510", "corrected": "9780141439518", "isbn13": "9780141439518"},
     {"input": "ISBN 978-0-14-143951-0", "status": "check_digit", "given": "9780141439510", "corrected": "9780141439518", "isbn13": "9780141439518"},
     {"input": "979-8-88645-174-5", "status": "check_digit", "given": "9798886451745", "corrected": "9798886451740", "isbn13": "9798886451740"},
@@ -146,6 +195,9 @@
     {"input": "979-8-88645-174-0", "expected": "9798886451740"},
     {"input": "0141439510", "expected": null},
     {"input": "9780141439510", "expected": null},
+    {"input": "9790006500017", "expected": null},
+    {"input": "9786270000001", "expected": null},
+    {"input": "6270000009", "expected": null},
     {"input": "5012345678900", "expected": null},
     {"input": "foucault", "expected": null},
     {"input": "", "expected": null}
@@ -160,6 +212,8 @@
     {"input": "979-10-375-0000-7", "expected": null},
     {"input": "9780141439510", "expected": null},
     {"input": "0141439510", "expected": null},
+    {"input": "9786270000001", "expected": null},
+    {"input": "6270000009", "expected": null},
     {"input": "5012345678900", "expected": null},
     {"input": "foucault", "expected": null},
     {"input": "", "expected": null}
@@ -206,7 +260,6 @@
         "registrant": "14",
         "publication": "143951",
         "check_digit": "8",
-        "assigned": true,
         "language": "en"
       }
     },
@@ -222,7 +275,6 @@
         "registrant": "8044",
         "publication": "2957",
         "check_digit": "3",
-        "assigned": true,
         "language": "en"
       }
     },
@@ -238,7 +290,6 @@
         "registrant": "9500000",
         "publication": "0",
         "check_digit": "8",
-        "assigned": true,
         "language": "en"
       }
     },
@@ -254,7 +305,6 @@
         "registrant": "88645",
         "publication": "174",
         "check_digit": "0",
-        "assigned": true,
         "language": "en"
       }
     },
@@ -270,7 +320,6 @@
         "registrant": "375",
         "publication": "0000",
         "check_digit": "7",
-        "assigned": true,
         "language": "fr"
       }
     },
@@ -286,7 +335,6 @@
         "registrant": "00",
         "publication": "310101",
         "check_digit": "8",
-        "assigned": true,
         "language": "ja"
       }
     },
@@ -302,7 +350,6 @@
         "registrant": "291",
         "publication": "3572",
         "check_digit": "8",
-        "assigned": true,
         "language": null
       }
     },
@@ -318,58 +365,15 @@
         "registrant": "50",
         "publication": "00",
         "check_digit": "9",
-        "assigned": true,
         "language": null
       }
     },
-    {
-      "input": "9786270000001",
-      "expected": {
-        "isbn13": "9786270000001",
-        "isbn10": "6270000009",
-        "hyphenated": "9786270000001",
-        "prefix": "978",
-        "group": "627",
-        "group_name": "Pakistan",
-        "registrant": null,
-        "publication": null,
-        "check_digit": "1",
-        "assigned": false,
-        "language": null
-      }
-    },
-    {
-      "input": "9786110000000",
-      "expected": {
-        "isbn13": "9786110000000",
-        "isbn10": "6110000000",
-        "hyphenated": "9786110000000",
-        "prefix": "978",
-        "group": "611",
-        "group_name": "Thailand",
-        "registrant": null,
-        "publication": null,
-        "check_digit": "0",
-        "assigned": false,
-        "language": null
-      }
-    },
-    {
-      "input": "9786990000008",
-      "expected": {
-        "isbn13": "9786990000008",
-        "isbn10": "6990000007",
-        "hyphenated": "9786990000008",
-        "prefix": "978",
-        "group": null,
-        "group_name": null,
-        "registrant": null,
-        "publication": null,
-        "check_digit": "8",
-        "assigned": false,
-        "language": null
-      }
-    },
+    {"input": "9790006500017", "expected": null},
+    {"input": "9796500000008", "expected": null},
+    {"input": "9786270000001", "expected": null},
+    {"input": "9786110000000", "expected": null},
+    {"input": "9786990000008", "expected": null},
+    {"input": "6270000009", "expected": null},
     {"input": "9780141439510", "expected": null},
     {"input": "0141439510", "expected": null},
     {"input": "5012345678900", "expected": null},

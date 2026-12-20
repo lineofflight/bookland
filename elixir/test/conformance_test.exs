@@ -1,7 +1,7 @@
 defmodule Bookland.ConformanceTest do
   use ExUnit.Case, async: true
 
-  alias Bookland.{CheckDigitError, ISBN, InvalidISBNError}
+  alias Bookland.{CheckDigitError, ISBN, InvalidISBNError, UnassignedISBNError}
 
   @spec_path Path.expand("../../spec/tests.json", __DIR__)
   @external_resource @spec_path
@@ -14,6 +14,7 @@ defmodule Bookland.ConformanceTest do
                    "valid_10",
                    "valid_13",
                    "valid",
+                   "valid_check_digit",
                    "parse",
                    "to_13",
                    "to_10",
@@ -69,6 +70,13 @@ defmodule Bookland.ConformanceTest do
     end
   end
 
+  test "valid_check_digit?/1 passes conformance suite" do
+    for %{"input" => input, "expected" => expected} <- @suite["valid_check_digit"] do
+      assert Bookland.valid_check_digit?(input) == expected,
+             "valid_check_digit?(#{inspect(input)}) != #{inspect(expected)}"
+    end
+  end
+
   test "parse/1 and parse!/1 pass conformance suite" do
     for tc <- @suite["parse"] do
       input = tc["input"]
@@ -85,6 +93,13 @@ defmodule Bookland.ConformanceTest do
           err = assert_raise InvalidISBNError, fn -> Bookland.parse!(input) end
           assert err.input == input
           assert Exception.message(err) =~ "not an ISBN"
+
+        "unassigned" ->
+          assert Bookland.parse(input) == {:error, :unassigned}
+
+          err = assert_raise UnassignedISBNError, fn -> Bookland.parse!(input) end
+          assert err.input == input
+          assert Exception.message(err) =~ "unassigned ISBN"
 
         "check_digit" ->
           expected_err = %CheckDigitError{
@@ -140,7 +155,6 @@ defmodule Bookland.ConformanceTest do
           registrant: expected["registrant"],
           publication: expected["publication"],
           check_digit: expected["check_digit"],
-          assigned: expected["assigned"],
           language: expected["language"]
         }
 

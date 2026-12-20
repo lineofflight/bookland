@@ -1,11 +1,11 @@
-import { BooklandError } from "./errors.js";
+import { BooklandError, CheckDigitError, InvalidISBNError, UnassignedISBNError } from "./errors.js";
 import {
   checkDigit10Unchecked,
+  checkDigit13Unchecked,
   clean,
   isISBN10Shaped,
   isISBN13Shaped,
   language,
-  to13,
 } from "./isbn.js";
 import { RANGES_DATA } from "./ranges-data.js";
 
@@ -14,17 +14,20 @@ declare class TextDecoder {
   decode(input?: Uint8Array): string;
 }
 
+/**
+ * The structure of a valid ISBN. `isbn10` is `null` for a 979 ISBN and `language` is `null` when the
+ * registration group implies no single language.
+ */
 export interface Decoded {
   readonly isbn13: string;
   readonly isbn10: string | null;
   readonly hyphenated: string;
   readonly prefix: "978" | "979";
-  readonly group: string | null;
-  readonly groupName: string | null;
-  readonly registrant: string | null;
-  readonly publication: string | null;
+  readonly group: string;
+  readonly groupName: string;
+  readonly registrant: string;
+  readonly publication: string;
   readonly checkDigit: string;
-  readonly assigned: boolean;
   readonly language: string | null;
 }
 
@@ -48,10 +51,10 @@ interface GroupEntry {
 
 interface SplitParts {
   readonly prefix: string;
-  readonly group: string | null;
-  readonly groupName: string | null;
-  readonly registrant: string | null;
-  readonly publication: string | null;
+  readonly group: string;
+  readonly groupName: string;
+  readonly registrant: string;
+  readonly publication: string;
 }
 
 const INTERNAL_TOKEN = Symbol("Ranges");
@@ -266,7 +269,7 @@ export class Ranges {
     }
 
     const parts = this.#splitParts(prefix12);
-    if (parts.publication === null) {
+    if (parts === null) {
       return c;
     }
 
@@ -277,60 +280,138 @@ export class Ranges {
     return `${parts.prefix}-${parts.group}-${parts.registrant}-${parts.publication}-${check}`;
   }
 
+  /** Whether the input is a valid ISBN-10: right check digit, in a range this snapshot assigns. */
+  valid10(input: string): boolean {
+    const c = clean(input);
+    return (
+      isISBN10Shaped(c) &&
+      checkDigit10Unchecked(c.slice(0, 9)) === c.slice(9) &&
+      this.#assigned(`978${c.slice(0, 9)}`)
+    );
+  }
+
+  /** Whether the input is a valid ISBN-13: right check digit, in a range this snapshot assigns. */
+  valid13(input: string): boolean {
+    const c = clean(input);
+    return (
+      isISBN13Shaped(c) &&
+      checkDigit13Unchecked(c.slice(0, 12)) === c.slice(12) &&
+      this.#assigned(c.slice(0, 12))
+    );
+  }
+
+  /** Whether the input is a valid ISBN: right check digit, in a range this snapshot assigns. */
+  valid(input: string): boolean {
+    return this.to13(input) !== null;
+  }
+
+  /**
+   * Cleans the input and returns its canonical ISBN-13. Throws `InvalidISBNError` when it is not
+   * shaped like an ISBN, `UnassignedISBNError` when it is outside the ranges this snapshot assigns,
+   * and `CheckDigitError` when it is inside one with the wrong check digit, so a correction is
+   * always an ISBN.
+   */
+  parse(input: string): string {
+    const c = clean(input);
+    if (isISBN13Shaped(c)) {
+      const first12 = c.slice(0, 12);
+      if (!this.#assigned(first12)) {
+        throw new UnassignedISBNError();
+      }
+      const want = checkDigit13Unchecked(first12);
+      if (c.slice(12) !== want) {
+        const corrected = `${first12}${want}`;
+        throw new CheckDigitError(c, corrected, corrected);
+      }
+      return c;
+    }
+    if (isISBN10Shaped(c)) {
+      const first9 = c.slice(0, 9);
+      const prefix12 = `978${first9}`;
+      if (!this.#assigned(prefix12)) {
+        throw new UnassignedISBNError();
+      }
+      const want = checkDigit10Unchecked(first9);
+      const isbn13 = `${prefix12}${checkDigit13Unchecked(prefix12)}`;
+      if (c.slice(9) !== want) {
+        throw new CheckDigitError(c, `${first9}${want}`, isbn13);
+      }
+      return isbn13;
+    }
+    throw new InvalidISBNError();
+  }
+
+  /** The canonical ISBN-13 of a valid ISBN, or `null`. */
+  to13(input: string): string | null {
+    try {
+      return this.parse(input);
+    } catch (err) {
+      if (err instanceof BooklandError) {
+        return null;
+      }
+      throw err;
+    }
+  }
+
+  /** The ISBN-10 of a valid ISBN-10 or `978` ISBN-13, or `null`. */
+  to10(input: string): string | null {
+    const isbn13 = this.to13(input);
+    if (isbn13 === null || !isbn13.startsWith("978")) {
+      return null;
+    }
+    const body9 = isbn13.slice(3, 12);
+    return `${body9}${checkDigit10Unchecked(body9)}`;
+  }
+
+  /** The structure of a valid ISBN, or `null`. */
   decode(input: string): Decoded | null {
-    const isbn13 = to13(input);
-    if (isbn13 === null) {
+    const isbn13 = this.to13(input);
+    // A valid ISBN always splits.
+    const parts = isbn13 === null ? null : this.#splitParts(isbn13.slice(0, 12));
+    if (isbn13 === null || parts === null) {
       return null;
     }
 
     const prefix = isbn13.slice(0, 3) as "978" | "979";
     const body9 = isbn13.slice(3, 12);
-    const isbn10 = prefix === "978" ? `${body9}${checkDigit10Unchecked(body9)}` : null;
     const checkDigit = isbn13.slice(12);
-    const lang = language(isbn13);
-    const parts = this.#splitParts(isbn13.slice(0, 12));
-    const assigned = parts.publication !== null;
-    const hyphenated = assigned
-      ? `${prefix}-${parts.group}-${parts.registrant}-${parts.publication}-${checkDigit}`
-      : isbn13;
 
     return Object.freeze({
       isbn13,
-      isbn10,
-      hyphenated,
+      isbn10: prefix === "978" ? `${body9}${checkDigit10Unchecked(body9)}` : null,
+      hyphenated: `${prefix}-${parts.group}-${parts.registrant}-${parts.publication}-${checkDigit}`,
       prefix,
       group: parts.group,
       groupName: parts.groupName,
       registrant: parts.registrant,
       publication: parts.publication,
       checkDigit,
-      assigned,
-      language: lang,
+      language: language(isbn13),
     });
   }
 
-  #splitParts(prefix12: string): SplitParts {
+  /** Whether the first 12 digits fall in a registrant range, leaving a publication digit. */
+  #assigned(prefix12: string): boolean {
+    return this.#splitParts(prefix12) !== null;
+  }
+
+  /** The parts of the first 12 digits, or `null` when no listed range leaves a publication digit. */
+  #splitParts(prefix12: string): SplitParts | null {
     const prefix = prefix12.slice(0, 3);
     const group = matchPart(this.#prefixes.get(prefix), prefix12.slice(3, 12));
     if (group === null || group.length >= 9) {
-      return { prefix, group: null, groupName: null, registrant: null, publication: null };
+      return null;
     }
 
     const groupEntry = this.#groups.get(`${prefix}-${group}`);
     if (groupEntry === undefined) {
-      return { prefix, group: null, groupName: null, registrant: null, publication: null };
+      return null;
     }
 
     const rest = prefix12.slice(3 + group.length, 12);
     const registrant = matchPart(groupEntry.rules, rest);
     if (registrant === null || registrant.length >= rest.length) {
-      return {
-        prefix,
-        group,
-        groupName: groupEntry.name,
-        registrant: null,
-        publication: null,
-      };
+      return null;
     }
 
     return {
@@ -341,6 +422,37 @@ export class Ranges {
       publication: rest.slice(registrant.length),
     };
   }
+}
+
+/** Whether the input is a valid ISBN-10, using the embedded ranges. */
+export function valid10(input: string): boolean {
+  return Ranges.default().valid10(input);
+}
+
+/** Whether the input is a valid 978 or 979 ISBN-13, using the embedded ranges. */
+export function valid13(input: string): boolean {
+  return Ranges.default().valid13(input);
+}
+
+/**
+ * Whether the input is a valid ISBN: one with the right check digit, in a range the embedded
+ * snapshot assigns. `validCheckDigit` checks shape and check digit alone.
+ */
+export function valid(input: string): boolean {
+  return Ranges.default().valid(input);
+}
+
+/** Returns the canonical ISBN-13, or throws as `Ranges.prototype.parse` does. */
+export function parse(input: string): string {
+  return Ranges.default().parse(input);
+}
+
+export function to13(input: string): string | null {
+  return Ranges.default().to13(input);
+}
+
+export function to10(input: string): string | null {
+  return Ranges.default().to10(input);
 }
 
 export function hyphenate(input: string): string {

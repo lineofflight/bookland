@@ -7,7 +7,8 @@ use std::path::Path;
 use std::sync::OnceLock;
 
 use crate::isbn::{
-    check_digit_10_unchecked, clean, is_isbn10_shaped, is_isbn13_shaped, language, parse,
+    check_digit_10_unchecked, check_digit_13_unchecked, clean, is_isbn10_shaped, is_isbn13_shaped,
+    language, ParseError,
 };
 use crate::json::parse_ranges_json;
 
@@ -66,22 +67,20 @@ pub struct Decoded {
     pub isbn13: String,
     /// Equivalent 10-character ISBN-10 for `978` prefixes, or `None` for `979`.
     pub isbn10: Option<String>,
-    /// Hyphenated ISBN-13 when assigned, or plain `isbn13` when unassigned.
+    /// Hyphenated ISBN-13.
     pub hyphenated: String,
     /// GS1 prefix (`"978"` or `"979"`).
     pub prefix: String,
-    /// Registration group digits (such as `"0"` or `"627"`), or `None` when unassigned.
-    pub group: Option<String>,
-    /// International ISBN Agency name for the registration group, or `None` when unassigned.
-    pub group_name: Option<String>,
-    /// Registrant element digits, or `None` when unassigned.
-    pub registrant: Option<String>,
-    /// Publication element digits, or `None` when unassigned.
-    pub publication: Option<String>,
+    /// Registration group digits (such as `"0"` or `"627"`).
+    pub group: String,
+    /// International ISBN Agency name for the registration group.
+    pub group_name: String,
+    /// Registrant element digits.
+    pub registrant: String,
+    /// Publication element digits.
+    pub publication: String,
     /// Final check-digit character of `isbn13`.
     pub check_digit: String,
-    /// `true` only when both group and registrant ranges match with at least one publication digit.
-    pub assigned: bool,
     /// Two-letter ISO 639-1 code for single-language registration groups, or `None`.
     pub language: Option<&'static str>,
 }
@@ -229,84 +228,134 @@ impl Ranges {
         }
     }
 
+    /// Cleans `input` and reports whether it is a valid ISBN-10: one with the
+    /// right check digit, inside a range this table lists as assigned.
+    pub fn valid_10(&self, input: &str) -> bool {
+        let c = clean(input);
+        is_isbn10_shaped(c.as_bytes()) && self.parse(&c).is_ok()
+    }
+
+    /// Cleans `input` and reports whether it is a valid `978` or `979`
+    /// ISBN-13: one with the right check digit, inside a range this table
+    /// lists as assigned.
+    pub fn valid_13(&self, input: &str) -> bool {
+        let c = clean(input);
+        is_isbn13_shaped(c.as_bytes()) && self.parse(&c).is_ok()
+    }
+
+    /// Cleans `input` and reports whether it is a valid ISBN-10 or ISBN-13:
+    /// one with the right check digit, inside a range this table lists as
+    /// assigned.
+    pub fn valid(&self, input: &str) -> bool {
+        self.parse(input).is_ok()
+    }
+
+    /// Cleans `input` and returns its canonical 13-digit ISBN-13.
+    ///
+    /// Returns [`ParseError::NotIsbn`] when `input` is not shaped like an
+    /// ISBN-10 or a `978`/`979` ISBN-13, [`ParseError::Unassigned`] when it is
+    /// outside the ranges this table lists as assigned, and
+    /// [`ParseError::CheckDigit`] when it is inside one with the wrong check
+    /// digit, so a correction is always an ISBN.
+    pub fn parse(&self, input: &str) -> Result<String, ParseError> {
+        let c = clean(input);
+        let bytes = c.as_bytes();
+        if is_isbn13_shaped(bytes) {
+            if !self.assigned(&c[..12]) {
+                return Err(ParseError::Unassigned);
+            }
+            let want = check_digit_13_unchecked(&bytes[..12]);
+            if char::from(bytes[12]) != want {
+                let mut fixed = String::with_capacity(13);
+                fixed.push_str(&c[..12]);
+                fixed.push(want);
+                return Err(ParseError::CheckDigit {
+                    given: c,
+                    corrected: fixed.clone(),
+                    isbn13: fixed,
+                });
+            }
+            Ok(c)
+        } else if is_isbn10_shaped(bytes) {
+            let mut isbn13 = String::with_capacity(13);
+            isbn13.push_str("978");
+            isbn13.push_str(&c[..9]);
+            if !self.assigned(&isbn13) {
+                return Err(ParseError::Unassigned);
+            }
+            let cd13 = check_digit_13_unchecked(isbn13.as_bytes());
+            isbn13.push(cd13);
+
+            let want10 = check_digit_10_unchecked(&bytes[..9]);
+            if char::from(bytes[9]) != want10 {
+                let mut corrected = String::with_capacity(10);
+                corrected.push_str(&c[..9]);
+                corrected.push(want10);
+                return Err(ParseError::CheckDigit {
+                    given: c,
+                    corrected,
+                    isbn13,
+                });
+            }
+            Ok(isbn13)
+        } else {
+            Err(ParseError::NotIsbn)
+        }
+    }
+
+    /// Cleans and validates `input` against this range table, converting a
+    /// valid ISBN-10 to its `978` ISBN-13 and returning a valid ISBN-13 as 13
+    /// digits.
+    ///
+    /// Returns `None` for invalid shapes, unassigned ranges, or bad check digits.
+    pub fn to_13(&self, input: &str) -> Option<String> {
+        self.parse(input).ok()
+    }
+
+    /// Cleans and validates `input` against this range table, converting a
+    /// valid `978` ISBN-13 to its 10-character ISBN-10 and returning a valid
+    /// ISBN-10 as 10 characters.
+    ///
+    /// Returns `None` for `979` ISBNs, invalid shapes, unassigned ranges, or
+    /// bad check digits.
+    pub fn to_10(&self, input: &str) -> Option<String> {
+        isbn10_of(&self.parse(input).ok()?)
+    }
+
     /// Parses and validates `input`, then decodes its canonical ISBN-13
     /// segments against this range table.
     ///
-    /// Returns `None` for non-ISBN inputs and mistyped check digits.
+    /// Returns `None` for invalid shapes, unassigned ranges, or bad check digits.
     pub fn decode(&self, input: &str) -> Option<Decoded> {
-        let isbn13 = parse(input).ok()?;
-        let isbn10 = if isbn13.starts_with("978") {
-            let mut s = String::with_capacity(10);
-            s.push_str(&isbn13[3..12]);
-            s.push(check_digit_10_unchecked(&isbn13.as_bytes()[3..12]));
-            Some(s)
-        } else {
-            None
-        };
-
-        let prefix = isbn13[..3].to_string();
-        let check_digit = isbn13[12..].to_string();
-        let lang = language(&isbn13);
-
-        let Parts {
-            group,
-            group_name,
-            registrant,
-            publication,
-            ..
-        } = self.parts(&isbn13[..12]);
-
-        let Some(grp) = group else {
-            return Some(Decoded {
-                isbn13: isbn13.clone(),
-                isbn10,
-                hyphenated: isbn13,
-                prefix,
-                group: None,
-                group_name: None,
-                registrant: None,
-                publication: None,
-                check_digit,
-                assigned: false,
-                language: lang,
-            });
-        };
-
-        let grp_string = grp.to_string();
-        let grp_name_string = group_name.map(str::to_string);
-
-        let (Some(reg), Some(pub_part)) = (registrant, publication) else {
-            return Some(Decoded {
-                isbn13: isbn13.clone(),
-                isbn10,
-                hyphenated: isbn13,
-                prefix,
-                group: Some(grp_string),
-                group_name: grp_name_string,
-                registrant: None,
-                publication: None,
-                check_digit,
-                assigned: false,
-                language: lang,
-            });
-        };
-
-        let hyphenated = format!("{prefix}-{grp}-{reg}-{pub_part}-{check_digit}");
-        let reg_string = reg.to_string();
-        let pub_string = pub_part.to_string();
+        let isbn13 = self.parse(input).ok()?;
+        let parts = self.parts(&isbn13[..12]);
+        let (group, group_name, registrant, publication) = (
+            parts.group?,
+            parts.group_name?,
+            parts.registrant?,
+            parts.publication?,
+        );
+        let prefix = parts.prefix;
+        let check_digit = &isbn13[12..];
         Some(Decoded {
+            isbn10: isbn10_of(&isbn13),
+            hyphenated: format!("{prefix}-{group}-{registrant}-{publication}-{check_digit}"),
+            prefix: prefix.to_string(),
+            group: group.to_string(),
+            group_name: group_name.to_string(),
+            registrant: registrant.to_string(),
+            publication: publication.to_string(),
+            check_digit: check_digit.to_string(),
+            language: language(&isbn13),
             isbn13,
-            isbn10,
-            hyphenated,
-            prefix,
-            group: Some(grp_string),
-            group_name: grp_name_string,
-            registrant: Some(reg_string),
-            publication: Some(pub_string),
-            check_digit,
-            assigned: true,
-            language: lang,
         })
+    }
+
+    /// Reports whether `prefix12`, the first 12 digits of an ISBN-13, falls in
+    /// a registrant range this table lists, leaving at least one publication
+    /// digit.
+    fn assigned(&self, prefix12: &str) -> bool {
+        self.parts(prefix12).publication.is_some()
     }
 
     fn parts<'a>(&'a self, prefix12: &'a str) -> Parts<'a> {
@@ -382,6 +431,17 @@ impl<'a> Parts<'a> {
     }
 }
 
+/// Converts a canonical ISBN-13 to its ISBN-10, or `None` for `979` prefixes.
+fn isbn10_of(isbn13: &str) -> Option<String> {
+    if !isbn13.starts_with("978") {
+        return None;
+    }
+    let mut isbn10 = String::with_capacity(10);
+    isbn10.push_str(&isbn13[3..12]);
+    isbn10.push(check_digit_10_unchecked(&isbn13.as_bytes()[3..12]));
+    Some(isbn10)
+}
+
 fn match_part<'a>(rules: &[Rule], digits: &'a str) -> Option<&'a str> {
     if rules.is_empty() || digits.is_empty() {
         return None;
@@ -406,6 +466,57 @@ fn match_part<'a>(rules: &[Rule], digits: &'a str) -> Option<&'a str> {
     None
 }
 
+/// Cleans `input` and reports whether it is a valid ISBN-10: one with the right
+/// check digit, inside a range [`Ranges::default`] lists as assigned.
+pub fn valid_10(input: &str) -> bool {
+    Ranges::default().valid_10(input)
+}
+
+/// Cleans `input` and reports whether it is a valid `978` or `979` ISBN-13: one
+/// with the right check digit, inside a range [`Ranges::default`] lists as
+/// assigned.
+pub fn valid_13(input: &str) -> bool {
+    Ranges::default().valid_13(input)
+}
+
+/// Cleans `input` and reports whether it is a valid ISBN-10 or ISBN-13: one
+/// with the right check digit, inside a range [`Ranges::default`] lists as
+/// assigned.
+///
+/// Validity therefore depends on the range snapshot. Use
+/// [`valid_check_digit`](crate::valid_check_digit) to check shape and check
+/// digit alone.
+pub fn valid(input: &str) -> bool {
+    Ranges::default().valid(input)
+}
+
+/// Cleans `input` and returns its canonical 13-digit ISBN-13.
+///
+/// Returns [`ParseError::NotIsbn`] when `input` is not shaped like an ISBN-10
+/// or a `978`/`979` ISBN-13, [`ParseError::Unassigned`] when it is outside the
+/// ranges [`Ranges::default`] lists as assigned, and
+/// [`ParseError::CheckDigit`] when it is inside one with the wrong check digit.
+pub fn parse(input: &str) -> Result<String, ParseError> {
+    Ranges::default().parse(input)
+}
+
+/// Cleans and validates `input`, converting a valid ISBN-10 to its `978`
+/// ISBN-13 and returning a valid ISBN-13 as 13 digits.
+///
+/// Returns `None` for invalid shapes, unassigned ranges, or bad check digits.
+pub fn to_13(input: &str) -> Option<String> {
+    Ranges::default().to_13(input)
+}
+
+/// Cleans and validates `input`, converting a valid `978` ISBN-13 to its
+/// 10-character ISBN-10 and returning a valid ISBN-10 as 10 characters.
+///
+/// Returns `None` for `979` ISBNs, invalid shapes, unassigned ranges, or bad
+/// check digits.
+pub fn to_10(input: &str) -> Option<String> {
+    Ranges::default().to_10(input)
+}
+
 /// Cleans `input` and separates an ISBN-13 or ISBN-10 into hyphenated segments
 /// using [`Ranges::default`].
 ///
@@ -418,7 +529,7 @@ pub fn hyphenate(input: &str) -> String {
 /// Parses and validates `input`, then decodes its canonical ISBN-13 segments
 /// using [`Ranges::default`].
 ///
-/// Returns `None` for non-ISBN inputs and mistyped check digits.
+/// Returns `None` for invalid shapes, unassigned ranges, or bad check digits.
 pub fn decode(input: &str) -> Option<Decoded> {
     Ranges::default().decode(input)
 }

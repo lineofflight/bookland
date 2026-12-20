@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use bookland::{
     check_digit_10, check_digit_13, clean, decode, hyphenate, language, parse, to_10, to_13, valid,
-    valid_10, valid_13, Decoded, ParseError, Ranges,
+    valid_10, valid_13, valid_check_digit, Decoded, ParseError, Ranges,
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -244,6 +244,7 @@ fn conformance_suite() {
         "valid",
         "valid_10",
         "valid_13",
+        "valid_check_digit",
     ];
     let actual_sections: Vec<&str> = suite.keys().map(String::as_str).collect();
     assert_eq!(actual_sections, expected_sections);
@@ -318,6 +319,20 @@ fn conformance_suite() {
         assert_eq!(valid(input), expected, "valid({input:?})");
     }
 
+    // valid_check_digit
+    let vcd_cases = suite["valid_check_digit"].as_array();
+    assert!(!vcd_cases.is_empty());
+    for tc in vcd_cases {
+        let obj = tc.as_object();
+        let input = obj["input"].as_str();
+        let expected = obj["expected"].as_bool();
+        assert_eq!(
+            valid_check_digit(input),
+            expected,
+            "valid_check_digit({input:?})"
+        );
+    }
+
     // parse
     let parse_cases = suite["parse"].as_array();
     assert!(!parse_cases.is_empty());
@@ -325,6 +340,11 @@ fn conformance_suite() {
         let obj = tc.as_object();
         let input = obj["input"].as_str();
         let status = obj["status"].as_str();
+        assert_eq!(
+            parse(input),
+            Ranges::default().parse(input),
+            "parse vs Ranges::default().parse for {input:?}"
+        );
         match status {
             "valid" => {
                 let want = obj["isbn13"].as_str();
@@ -334,6 +354,12 @@ fn conformance_suite() {
                 let err = parse(input).expect_err(&format!("parse({input:?}) should fail"));
                 assert_eq!(err, ParseError::NotIsbn, "parse({input:?})");
                 assert_eq!(err.to_string(), "not an ISBN");
+                let _: &dyn Error = &err;
+            }
+            "unassigned" => {
+                let err = parse(input).expect_err(&format!("parse({input:?}) should fail"));
+                assert_eq!(err, ParseError::Unassigned, "parse({input:?})");
+                assert_eq!(err.to_string(), "unassigned ISBN");
                 let _: &dyn Error = &err;
             }
             "check_digit" => {
@@ -416,15 +442,11 @@ fn conformance_suite() {
                 assert_eq!(actual.isbn10.as_deref(), exp["isbn10"].as_opt_str());
                 assert_eq!(actual.hyphenated, exp["hyphenated"].as_str());
                 assert_eq!(actual.prefix, exp["prefix"].as_str());
-                assert_eq!(actual.group.as_deref(), exp["group"].as_opt_str());
-                assert_eq!(actual.group_name.as_deref(), exp["group_name"].as_opt_str());
-                assert_eq!(actual.registrant.as_deref(), exp["registrant"].as_opt_str());
-                assert_eq!(
-                    actual.publication.as_deref(),
-                    exp["publication"].as_opt_str()
-                );
+                assert_eq!(actual.group, exp["group"].as_str());
+                assert_eq!(actual.group_name, exp["group_name"].as_str());
+                assert_eq!(actual.registrant, exp["registrant"].as_str());
+                assert_eq!(actual.publication, exp["publication"].as_str());
                 assert_eq!(actual.check_digit, exp["check_digit"].as_str());
-                assert_eq!(actual.assigned, exp["assigned"].as_bool());
                 assert_eq!(actual.language, exp["language"].as_opt_str());
 
                 let _: Decoded = actual;

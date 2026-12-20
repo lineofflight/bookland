@@ -1,6 +1,6 @@
 defmodule Bookland.CheckDigitError do
   @moduledoc """
-  Error returned or raised when an ISBN-shaped input has the wrong check digit.
+  Error returned or raised when an input in an assigned range has the wrong check digit.
 
   * `:given` - cleaned input as provided
   * `:corrected` - cleaned input in its original 10- or 13-character form with the right check digit
@@ -28,7 +28,7 @@ end
 
 defmodule Bookland.InvalidISBNError do
   @moduledoc """
-  Exception raised by `Bookland.parse!/1` when an input is not shaped like an ISBN.
+  Exception raised by `Bookland.parse!/2` when an input is not shaped like an ISBN.
   """
 
   defexception [:input]
@@ -41,6 +41,25 @@ defmodule Bookland.InvalidISBNError do
   end
 
   def message(_), do: "not an ISBN"
+end
+
+defmodule Bookland.UnassignedISBNError do
+  @moduledoc """
+  Exception raised by `Bookland.parse!/2` when an input is shaped like an ISBN but lies
+  outside the ranges the International ISBN Agency has assigned, so it is not an ISBN.
+  `979-0` ISMNs for printed music are the common case.
+  """
+
+  defexception [:input]
+
+  @type t :: %__MODULE__{input: term()}
+
+  @impl true
+  def message(%__MODULE__{input: input}) when is_binary(input) do
+    "unassigned ISBN: #{inspect(input)}"
+  end
+
+  def message(_), do: "unassigned ISBN"
 end
 
 defmodule Bookland.RangesError do

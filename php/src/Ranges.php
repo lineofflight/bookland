@@ -161,10 +161,12 @@ final readonly class Ranges
             return $cleaned;
         }
 
-        [$prefix, $group, , $registrant, $publication] = $this->splitParts($prefix12);
-        if ($group === null || $registrant === null || $publication === null) {
+        $parts = $this->splitParts($prefix12);
+        if ($parts === null) {
             return $cleaned;
         }
+
+        [$prefix, $group, , $registrant, $publication] = $parts;
 
         if (strlen($cleaned) === 10) {
             return sprintf('%s-%s-%s-%s', $group, $registrant, $publication, $cleaned[9]);
@@ -173,75 +175,187 @@ final readonly class Ranges
         return sprintf('%s-%s-%s-%s-%s', $prefix, $group, $registrant, $publication, $cleaned[12]);
     }
 
-    public function decode(string $input): ?Isbn
+    /**
+     * Whether the input is a valid ISBN-10: right check digit, in a range
+     * this snapshot lists as assigned.
+     */
+    public function valid10(string $input): bool
     {
-        $isbn13 = Bookland::to13($input);
-        if ($isbn13 === null) {
+        return strlen(Bookland::clean($input)) === 10 && $this->to13($input) !== null;
+    }
+
+    /**
+     * Whether the input is a valid 978 or 979 ISBN-13: right check digit, in a
+     * range this snapshot lists as assigned.
+     */
+    public function valid13(string $input): bool
+    {
+        return strlen(Bookland::clean($input)) === 13 && $this->to13($input) !== null;
+    }
+
+    /**
+     * Whether the input is a valid ISBN-10 or ISBN-13: right check digit, in a
+     * range this snapshot lists as assigned.
+     */
+    public function valid(string $input): bool
+    {
+        return $this->to13($input) !== null;
+    }
+
+    /**
+     * Returns the canonical 13-digit ISBN-13.
+     *
+     * @throws InvalidIsbnException when the input is not shaped like an ISBN
+     * @throws UnassignedIsbnException when it is outside the ranges this snapshot lists as assigned
+     * @throws InvalidCheckDigitException when it is inside one with the wrong check digit
+     */
+    public function parse(string $input): string
+    {
+        $cleaned = Bookland::clean($input);
+        $forms = self::forms($cleaned);
+        if ($forms === null) {
+            throw new InvalidIsbnException(sprintf('Invalid ISBN: %s', $input));
+        }
+
+        [$isbn13, $corrected] = $forms;
+        if (!$this->assigned(substr($isbn13, 0, 12))) {
+            throw new UnassignedIsbnException(sprintf('Unassigned ISBN: %s', $input));
+        }
+        if ($cleaned !== $corrected) {
+            throw new InvalidCheckDigitException(given: $cleaned, corrected: $corrected, isbn13: $isbn13);
+        }
+
+        return $isbn13;
+    }
+
+    /**
+     * The 13-digit ISBN-13 of a valid ISBN-10 or ISBN-13, or null.
+     */
+    public function to13(string $input): ?string
+    {
+        $cleaned = Bookland::clean($input);
+        $forms = self::forms($cleaned);
+        if ($forms === null || $forms[1] !== $cleaned || !$this->assigned(substr($forms[0], 0, 12))) {
             return null;
         }
 
-        $rawPrefix = substr($isbn13, 0, 3);
-        /** @var '978'|'979' $prefix */
-        $prefix = $rawPrefix === '979' ? '979' : '978';
+        return $forms[0];
+    }
 
-        $isbn10 = null;
-        if ($prefix === '978') {
-            $first9 = substr($isbn13, 3, 9);
-            $cd10 = Bookland::checkDigit10($first9);
-            if ($cd10 !== null) {
-                $isbn10 = $first9 . $cd10;
-            }
+    /**
+     * The 10-character ISBN-10 of a valid ISBN-10 or 978 ISBN-13, or null.
+     */
+    public function to10(string $input): ?string
+    {
+        $isbn13 = $this->to13($input);
+        if ($isbn13 === null || !str_starts_with($isbn13, '978')) {
+            return null;
         }
 
-        $checkDigit = $isbn13[12];
-        $language = Bookland::language($isbn13);
-        [, $group, $groupName, $registrant, $publication] = $this->splitParts(substr($isbn13, 0, 12));
+        $first9 = substr($isbn13, 3, 9);
 
-        $assigned = $group !== null && $registrant !== null && $publication !== null;
-        $hyphenated = $assigned
-            ? sprintf('%s-%s-%s-%s-%s', $prefix, $group, $registrant, $publication, $checkDigit)
-            : $isbn13;
+        return $first9 . Bookland::checkDigit10($first9);
+    }
+
+    /**
+     * Decodes a valid ISBN, or returns null.
+     */
+    public function decode(string $input): ?Isbn
+    {
+        $cleaned = Bookland::clean($input);
+        $forms = self::forms($cleaned);
+        if ($forms === null || $forms[1] !== $cleaned) {
+            return null;
+        }
+
+        $isbn13 = $forms[0];
+        $parts = $this->splitParts(substr($isbn13, 0, 12));
+        if ($parts === null) {
+            return null;
+        }
+
+        /** @var '978'|'979' $prefix */
+        $prefix = $parts[0];
+        [, $group, $groupName, $registrant, $publication] = $parts;
+        $checkDigit = $isbn13[12];
+        $first9 = substr($isbn13, 3, 9);
 
         return new Isbn(
             isbn13: $isbn13,
-            isbn10: $isbn10,
-            hyphenated: $hyphenated,
+            isbn10: $prefix === '978' ? $first9 . Bookland::checkDigit10($first9) : null,
+            hyphenated: sprintf('%s-%s-%s-%s-%s', $prefix, $group, $registrant, $publication, $checkDigit),
             prefix: $prefix,
             group: $group,
             groupName: $groupName,
             registrant: $registrant,
             publication: $publication,
             checkDigit: $checkDigit,
-            assigned: $assigned,
-            language: $language,
+            language: Bookland::language($isbn13),
         );
     }
 
     /**
-     * @return array{string, ?string, ?string, ?string, ?string}
+     * The canonical ISBN-13 of a cleaned ISBN-shaped input and the input with
+     * the right check digit, or null when it isn't shaped like an ISBN.
+     *
+     * @return array{string, string}|null
      */
-    private function splitParts(string $prefix12): array
+    private static function forms(string $cleaned): ?array
+    {
+        if (preg_match('/\A97[89][0-9]{10}\z/', $cleaned) === 1) {
+            $prefix12 = substr($cleaned, 0, 12);
+            $isbn13 = $prefix12 . Bookland::checkDigit13($prefix12);
+
+            return [$isbn13, $isbn13];
+        }
+
+        if (preg_match('/\A[0-9]{9}[0-9X]\z/', $cleaned) === 1) {
+            $first9 = substr($cleaned, 0, 9);
+            $prefix12 = '978' . $first9;
+
+            return [$prefix12 . Bookland::checkDigit13($prefix12), $first9 . Bookland::checkDigit10($first9)];
+        }
+
+        return null;
+    }
+
+    /**
+     * Whether the first 12 digits of an ISBN-13 fall in a registrant range
+     * this snapshot lists, leaving at least one publication digit.
+     */
+    private function assigned(string $prefix12): bool
+    {
+        return $this->splitParts($prefix12) !== null;
+    }
+
+    /**
+     * The prefix, group, group name, registrant and publication of the first
+     * 12 digits of an ISBN-13, or null when they are not in an assigned range.
+     *
+     * @return array{string, string, string, string, string}|null
+     */
+    private function splitParts(string $prefix12): ?array
     {
         $prefix = substr($prefix12, 0, 3);
         $prefixRules = $this->prefixes[$prefix] ?? null;
         if ($prefixRules === null) {
-            return [$prefix, null, null, null, null];
+            return null;
         }
 
         $group = self::matchPart($prefixRules, substr($prefix12, 3, 9));
         if ($group === null || strlen($group) >= 9) {
-            return [$prefix, null, null, null, null];
+            return null;
         }
 
         $groupEntry = $this->groups[$prefix . '-' . $group] ?? null;
         if ($groupEntry === null) {
-            return [$prefix, null, null, null, null];
+            return null;
         }
 
         $rest = substr($prefix12, 3 + strlen($group), 9 - strlen($group));
         $registrant = self::matchPart($groupEntry['ranges'], $rest);
         if ($registrant === null || strlen($registrant) >= strlen($rest)) {
-            return [$prefix, $group, $groupEntry['name'], null, null];
+            return null;
         }
 
         $publication = substr($rest, strlen($registrant));

@@ -98,112 +98,56 @@ final readonly class Bookland
         return self::checkDigit13Unchecked($first12);
     }
 
-    public static function valid10(string $input): bool
+    /**
+     * Whether the input is shaped like an ISBN-10 or a 978/979 ISBN-13 and
+     * ends in the right check digit. It never consults the ranges, so it also
+     * accepts unassigned numbers such as 979-0 ISMNs.
+     */
+    public static function validCheckDigit(string $input): bool
     {
         $cleaned = self::clean($input);
+
+        if (self::isIsbn13Shaped($cleaned)) {
+            return self::checkDigit13Unchecked(substr($cleaned, 0, 12)) === $cleaned[12];
+        }
 
         return self::isIsbn10Shaped($cleaned)
             && self::checkDigit10Unchecked(substr($cleaned, 0, 9)) === $cleaned[9];
     }
 
-    public static function valid13(string $input): bool
+    public static function valid10(string $input, ?Ranges $ranges = null): bool
     {
-        $cleaned = self::clean($input);
-
-        return self::isIsbn13Shaped($cleaned)
-            && self::checkDigit13Unchecked(substr($cleaned, 0, 12)) === $cleaned[12];
+        return ($ranges ?? Ranges::default())->valid10($input);
     }
 
-    public static function valid(string $input): bool
+    public static function valid13(string $input, ?Ranges $ranges = null): bool
     {
-        return self::to13($input) !== null;
+        return ($ranges ?? Ranges::default())->valid13($input);
     }
 
-    public static function parse(string $input): string
+    public static function valid(string $input, ?Ranges $ranges = null): bool
     {
-        $cleaned = self::clean($input);
-
-        if (self::isIsbn13Shaped($cleaned)) {
-            $first12 = substr($cleaned, 0, 12);
-            $expected = self::checkDigit13Unchecked($first12);
-            if ($cleaned[12] !== $expected) {
-                $corrected = $first12 . $expected;
-
-                throw new InvalidCheckDigitException(
-                    given: $cleaned,
-                    corrected: $corrected,
-                    isbn13: $corrected,
-                );
-            }
-
-            return $cleaned;
-        }
-
-        if (self::isIsbn10Shaped($cleaned)) {
-            $first9 = substr($cleaned, 0, 9);
-            $expected10 = self::checkDigit10Unchecked($first9);
-            $prefix12 = '978' . $first9;
-            $isbn13 = $prefix12 . self::checkDigit13Unchecked($prefix12);
-            if ($cleaned[9] !== $expected10) {
-                $corrected10 = $first9 . $expected10;
-
-                throw new InvalidCheckDigitException(
-                    given: $cleaned,
-                    corrected: $corrected10,
-                    isbn13: $isbn13,
-                );
-            }
-
-            return $isbn13;
-        }
-
-        throw new InvalidIsbnException(sprintf('Invalid ISBN: %s', $input));
+        return ($ranges ?? Ranges::default())->valid($input);
     }
 
-    public static function to13(string $input): ?string
+    /**
+     * @throws InvalidIsbnException when the input is not shaped like an ISBN
+     * @throws UnassignedIsbnException when it is outside the assigned ranges
+     * @throws InvalidCheckDigitException when it is inside one with the wrong check digit
+     */
+    public static function parse(string $input, ?Ranges $ranges = null): string
     {
-        $cleaned = self::clean($input);
-
-        if (self::isIsbn13Shaped($cleaned)) {
-            $first12 = substr($cleaned, 0, 12);
-
-            return self::checkDigit13Unchecked($first12) === $cleaned[12] ? $cleaned : null;
-        }
-
-        if (self::isIsbn10Shaped($cleaned)) {
-            $first9 = substr($cleaned, 0, 9);
-            if (self::checkDigit10Unchecked($first9) !== $cleaned[9]) {
-                return null;
-            }
-
-            $prefix12 = '978' . $first9;
-
-            return $prefix12 . self::checkDigit13Unchecked($prefix12);
-        }
-
-        return null;
+        return ($ranges ?? Ranges::default())->parse($input);
     }
 
-    public static function to10(string $input): ?string
+    public static function to13(string $input, ?Ranges $ranges = null): ?string
     {
-        $cleaned = self::clean($input);
+        return ($ranges ?? Ranges::default())->to13($input);
+    }
 
-        if (self::isIsbn10Shaped($cleaned)) {
-            return self::checkDigit10Unchecked(substr($cleaned, 0, 9)) === $cleaned[9] ? $cleaned : null;
-        }
-
-        if (self::isIsbn13Shaped($cleaned) && str_starts_with($cleaned, '978')) {
-            $first12 = substr($cleaned, 0, 12);
-            if (self::checkDigit13Unchecked($first12) !== $cleaned[12]) {
-                return null;
-            }
-
-            $first9 = substr($cleaned, 3, 9);
-
-            return $first9 . self::checkDigit10Unchecked($first9);
-        }
-
-        return null;
+    public static function to10(string $input, ?Ranges $ranges = null): ?string
+    {
+        return ($ranges ?? Ranges::default())->to10($input);
     }
 
     public static function hyphenate(string $input, ?Ranges $ranges = null): string

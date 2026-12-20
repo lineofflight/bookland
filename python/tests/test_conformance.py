@@ -5,7 +5,13 @@ import unittest
 from pathlib import Path
 
 import bookland
-from bookland import ISBN, InvalidCheckDigitError, InvalidISBNError, Ranges
+from bookland import (
+    ISBN,
+    InvalidCheckDigitError,
+    InvalidISBNError,
+    Ranges,
+    UnassignedISBNError,
+)
 
 SPEC_PATH = Path(__file__).resolve().parents[2] / "spec" / "tests.json"
 SUITE = json.loads(SPEC_PATH.read_text(encoding="utf-8"))
@@ -17,6 +23,7 @@ EXPECTED_SECTIONS = (
     "valid_10",
     "valid_13",
     "valid",
+    "valid_check_digit",
     "parse",
     "to_13",
     "to_10",
@@ -66,18 +73,27 @@ class ConformanceTests(unittest.TestCase):
             raw = tc["input"]
             with self.subTest(input=raw):
                 self.assertIs(tc["expected"], bookland.valid_10(raw))
+                self.assertIs(tc["expected"], Ranges.default().valid_10(raw))
 
     def test_valid_13(self) -> None:
         for tc in SUITE["valid_13"]:
             raw = tc["input"]
             with self.subTest(input=raw):
                 self.assertIs(tc["expected"], bookland.valid_13(raw))
+                self.assertIs(tc["expected"], Ranges.default().valid_13(raw))
 
     def test_valid(self) -> None:
         for tc in SUITE["valid"]:
             raw = tc["input"]
             with self.subTest(input=raw):
                 self.assertIs(tc["expected"], bookland.valid(raw))
+                self.assertIs(tc["expected"], Ranges.default().valid(raw))
+
+    def test_valid_check_digit(self) -> None:
+        for tc in SUITE["valid_check_digit"]:
+            raw = tc["input"]
+            with self.subTest(input=raw):
+                self.assertIs(tc["expected"], bookland.valid_check_digit(raw))
 
     def test_parse(self) -> None:
         for tc in SUITE["parse"]:
@@ -85,7 +101,11 @@ class ConformanceTests(unittest.TestCase):
             status = tc["status"]
             with self.subTest(input=raw, status=status):
                 if status == "valid":
-                    for parsed in (bookland.parse(raw), ISBN.parse(raw)):
+                    for parsed in (
+                        bookland.parse(raw),
+                        ISBN.parse(raw),
+                        Ranges.default().parse(raw),
+                    ):
                         self.assertIsInstance(parsed, ISBN)
                         self.assertEqual(tc["isbn13"], parsed.isbn13)
                         self.assertEqual(tc["isbn13"], str(parsed))
@@ -95,6 +115,10 @@ class ConformanceTests(unittest.TestCase):
                         bookland.parse(raw)
                     with self.assertRaises(InvalidISBNError):
                         ISBN.parse(raw)
+                elif status == "unassigned":
+                    for fn in (bookland.parse, ISBN.parse, Ranges.default().parse):
+                        with self.assertRaises(UnassignedISBNError):
+                            fn(raw)
                 elif status == "check_digit":
                     with self.assertRaises(InvalidCheckDigitError) as ctx:
                         bookland.parse(raw)
@@ -110,6 +134,7 @@ class ConformanceTests(unittest.TestCase):
             expected = tc["expected"]
             with self.subTest(input=raw):
                 self.assertEqual(expected, bookland.to_13(raw))
+                self.assertEqual(expected, Ranges.default().to_13(raw))
                 if expected is None:
                     self.assertIsNone(bookland.decode(raw))
                 else:
@@ -121,6 +146,7 @@ class ConformanceTests(unittest.TestCase):
             expected = tc["expected"]
             with self.subTest(input=raw):
                 self.assertEqual(expected, bookland.to_10(raw))
+                self.assertEqual(expected, Ranges.default().to_10(raw))
                 decoded = bookland.decode(raw)
                 if expected is None:
                     self.assertIsNone(None if decoded is None else decoded.to_10())
@@ -166,7 +192,6 @@ class ConformanceTests(unittest.TestCase):
                     self.assertEqual(expected["registrant"], decoded.registrant)
                     self.assertEqual(expected["publication"], decoded.publication)
                     self.assertEqual(expected["check_digit"], decoded.check_digit)
-                    self.assertIs(expected["assigned"], decoded.assigned)
                     self.assertEqual(expected["language"], decoded.language)
 
     def test_language(self) -> None:

@@ -4,7 +4,8 @@ use std::path::PathBuf;
 use std::thread;
 
 use bookland::{
-    decode, hyphenate, language, parse, Decoded, Group, ParseError, Ranges, RangesError,
+    decode, hyphenate, language, parse, to_10, to_13, valid, valid_10, valid_13, valid_check_digit,
+    Decoded, Group, ParseError, Ranges, RangesError,
 };
 
 const CUSTOM_RANGES_JSON: &str = r#"{
@@ -71,39 +72,71 @@ fn custom_ranges_from_json_does_not_mutate_default() {
     );
 
     let custom_decoded = custom.decode("9780141439518").expect("custom decode");
-    assert_eq!(custom_decoded.group_name.as_deref(), Some("Custom English"));
-    assert_eq!(custom_decoded.registrant.as_deref(), Some("1414"));
-    assert_eq!(custom_decoded.publication.as_deref(), Some("3951"));
-    assert!(custom_decoded.assigned);
+    assert_eq!(custom_decoded.group_name, "Custom English");
+    assert_eq!(custom_decoded.registrant, "1414");
+    assert_eq!(custom_decoded.publication, "3951");
 
     let default_decoded = decode("9780141439518").expect("default decode");
-    assert_eq!(
-        default_decoded.group_name.as_deref(),
-        Some("English language")
-    );
-    assert_eq!(default_decoded.registrant.as_deref(), Some("14"));
-    assert_eq!(default_decoded.publication.as_deref(), Some("143951"));
-    assert!(default_decoded.assigned);
+    assert_eq!(default_decoded.group_name, "English language");
+    assert_eq!(default_decoded.registrant, "14");
+    assert_eq!(default_decoded.publication, "143951");
 
     // Prefix rule matches digit "3", but "978-3" is absent from custom groups.
-    let unassigned_group = custom.decode("9783161484100").expect("decode unassigned");
-    assert!(!unassigned_group.assigned);
-    assert_eq!(unassigned_group.group, None);
-    assert_eq!(unassigned_group.group_name, None);
-    assert_eq!(unassigned_group.registrant, None);
-    assert_eq!(unassigned_group.publication, None);
-    assert_eq!(unassigned_group.hyphenated, "9783161484100");
-    assert_eq!(unassigned_group.language, Some("de"));
+    assert_eq!(custom.decode("9783161484100"), None);
+    assert_eq!(custom.hyphenate("9783161484100"), "9783161484100");
 
     // Registrant rule of length 4 on 5-digit group 99992 leaves 0 publication digits.
-    let no_pub = custom.decode("9789999250009").expect("decode zero-pub");
-    assert!(!no_pub.assigned);
-    assert_eq!(no_pub.group.as_deref(), Some("99992"));
-    assert_eq!(no_pub.group_name.as_deref(), Some("Full Length Registrant"));
-    assert_eq!(no_pub.registrant, None);
-    assert_eq!(no_pub.publication, None);
-    assert_eq!(no_pub.hyphenated, "9789999250009");
+    assert_eq!(custom.parse("9789999250009"), Err(ParseError::Unassigned));
+    assert_eq!(custom.decode("9789999250009"), None);
     assert_eq!(custom.hyphenate("9789999250009"), "9789999250009");
+}
+
+#[test]
+fn validity_follows_ranges() {
+    let custom = Ranges::from_json(CUSTOM_RANGES_JSON).expect("parse custom ranges");
+
+    // 978-3 is assigned in the default ranges but absent from the custom groups.
+    let (german13, german10) = ("9783161484100", "316148410X");
+    assert!(valid(german13) && valid_13(german13) && valid_10(german10));
+    assert_eq!(parse(german13).as_deref(), Ok(german13));
+    assert_eq!(to_13(german10).as_deref(), Some(german13));
+    assert_eq!(to_10(german13).as_deref(), Some(german10));
+    assert_eq!(decode(german13).expect("default decode").isbn13, german13);
+
+    assert!(!custom.valid(german13) && !custom.valid(german10));
+    assert!(!custom.valid_13(german13) && !custom.valid_10(german10));
+    assert!(valid_check_digit(german13) && valid_check_digit(german10));
+    assert_eq!(custom.parse(german13), Err(ParseError::Unassigned));
+    assert_eq!(custom.parse(german10), Err(ParseError::Unassigned));
+    assert_eq!(custom.to_13(german10), None);
+    assert_eq!(custom.to_10(german13), None);
+    assert_eq!(custom.decode(german13), None);
+
+    // 978-0 is assigned in both.
+    let (english13, english10) = ("9780141439518", "0141439513");
+    assert!(valid(english13) && valid_13(english13) && valid_10(english10));
+    assert!(custom.valid(english13) && custom.valid_13(english13) && custom.valid_10(english10));
+    assert!(!custom.valid_10(english13) && !custom.valid_13(english10));
+    assert_eq!(custom.parse(english10).as_deref(), Ok(english13));
+    assert_eq!(custom.to_13(english10).as_deref(), Some(english13));
+    assert_eq!(custom.to_10(english13).as_deref(), Some(english10));
+    assert_eq!(custom.to_10(english10).as_deref(), Some(english10));
+    assert_eq!(
+        custom.decode(english13).expect("custom decode").isbn13,
+        english13
+    );
+    assert_eq!(
+        custom.parse("9780141439510"),
+        Err(ParseError::CheckDigit {
+            given: "9780141439510".to_string(),
+            corrected: english13.to_string(),
+            isbn13: english13.to_string(),
+        })
+    );
+
+    // A wrong check digit outside the ranges is unassigned: no correction makes it an ISBN.
+    assert_eq!(parse("9790006500018"), Err(ParseError::Unassigned));
+    assert_eq!(custom.parse("9783161484109"), Err(ParseError::Unassigned));
 }
 
 #[test]
@@ -176,7 +209,7 @@ fn ranges_from_json_handles_unicode_escapes_and_extra_fields() {
     let ranges = Ranges::from_json(payload).expect("parse unicode escape JSON");
     assert_eq!(ranges.source(), "https://example.test/ranges.xml");
     let decoded = ranges.decode("9786050000009").expect("decode 978-605");
-    assert_eq!(decoded.group_name.as_deref(), Some("Türkiye"));
+    assert_eq!(decoded.group_name, "Türkiye");
     assert_eq!(decoded.hyphenated, "978-605-00-0000-9");
 }
 

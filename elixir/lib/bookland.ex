@@ -6,10 +6,15 @@ defmodule Bookland do
   parsing, ISBN-10/ISBN-13 conversion, range-based hyphenation, structural
   decoding, and registration-group language inference.
 
+  A number is valid only when it has the right check digit and falls in a range the
+  International ISBN Agency has assigned. Validity therefore depends on the range snapshot:
+  the embedded `Bookland.Ranges.default/0`, or a `%Bookland.Ranges{}` passed as the last
+  argument.
+
   For live book metadata and catalogue lookups, see https://isbn.io.
   """
 
-  alias Bookland.{CheckDigitError, ISBN, InvalidISBNError, Ranges}
+  alias Bookland.{CheckDigitError, ISBN, Ranges}
 
   @language_prefixes %{
     "97887" => "da",
@@ -97,32 +102,14 @@ defmodule Bookland do
   end
 
   @doc """
-  Cleans `input` and reports whether it is a valid 10-character ISBN-10.
+  Cleans `input` and reports whether it is shaped like an ISBN-10 or a `978`/`979` ISBN-13
+  and ends in the right check digit.
+
+  Does not consult the range table, so it also accepts numbers the International ISBN Agency
+  has not assigned, such as `979-0` ISMNs. Use `valid?/2` to check for a real ISBN.
   """
-  @spec valid_10?(String.t()) :: boolean()
-  def valid_10?(input) when is_binary(input) do
-    cleaned = clean(input)
-
-    isbn10_shaped?(cleaned) and
-      check_digit_10_unchecked(binary_part(cleaned, 0, 9)) == binary_part(cleaned, 9, 1)
-  end
-
-  @doc """
-  Cleans `input` and reports whether it is a valid `978` or `979` ISBN-13.
-  """
-  @spec valid_13?(String.t()) :: boolean()
-  def valid_13?(input) when is_binary(input) do
-    cleaned = clean(input)
-
-    isbn13_shaped?(cleaned) and
-      check_digit_13_unchecked(binary_part(cleaned, 0, 12)) == binary_part(cleaned, 12, 1)
-  end
-
-  @doc """
-  Cleans `input` and reports whether it is a valid ISBN-10 or ISBN-13.
-  """
-  @spec valid?(String.t()) :: boolean()
-  def valid?(input) when is_binary(input) do
+  @spec valid_check_digit?(String.t()) :: boolean()
+  def valid_check_digit?(input) when is_binary(input) do
     cleaned = clean(input)
 
     cond do
@@ -138,94 +125,88 @@ defmodule Bookland do
   end
 
   @doc """
+  Cleans `input` and reports whether it is a valid ISBN-10: one with the right check digit,
+  inside a range `ranges` (`Bookland.Ranges.default/0` unless given) lists as assigned.
+  """
+  @spec valid_10?(String.t()) :: boolean()
+  @spec valid_10?(String.t(), Ranges.t()) :: boolean()
+  def valid_10?(input, %Ranges{} = ranges \\ Ranges.default()) when is_binary(input) do
+    Ranges.valid_10?(ranges, input)
+  end
+
+  @doc """
+  Cleans `input` and reports whether it is a valid `978` or `979` ISBN-13: one with the right
+  check digit, inside a range `ranges` (`Bookland.Ranges.default/0` unless given) lists as
+  assigned.
+  """
+  @spec valid_13?(String.t()) :: boolean()
+  @spec valid_13?(String.t(), Ranges.t()) :: boolean()
+  def valid_13?(input, %Ranges{} = ranges \\ Ranges.default()) when is_binary(input) do
+    Ranges.valid_13?(ranges, input)
+  end
+
+  @doc """
+  Cleans `input` and reports whether it is a valid ISBN-10 or ISBN-13: one with the right
+  check digit, inside a range `ranges` (`Bookland.Ranges.default/0` unless given) lists as
+  assigned.
+
+  Validity therefore depends on the range snapshot. `valid_check_digit?/1` checks shape and
+  check digit alone.
+  """
+  @spec valid?(String.t()) :: boolean()
+  @spec valid?(String.t(), Ranges.t()) :: boolean()
+  def valid?(input, %Ranges{} = ranges \\ Ranges.default()) when is_binary(input) do
+    Ranges.valid?(ranges, input)
+  end
+
+  @doc """
   Cleans `input` and returns `{:ok, isbn13}` with its canonical 13-digit ISBN-13.
 
-  Returns `{:error, %Bookland.CheckDigitError{}}` when `input` is shaped like an
-  ISBN-10 or `978`/`979` ISBN-13 with the wrong check digit, and
-  `{:error, :not_isbn}` otherwise.
+  Returns `{:error, :not_isbn}` when `input` is not shaped like an ISBN-10 or `978`/`979`
+  ISBN-13, `{:error, :unassigned}` when it is outside the ranges `ranges`
+  (`Bookland.Ranges.default/0` unless given) lists as assigned, and
+  `{:error, %Bookland.CheckDigitError{}}` when it is inside one with the wrong check digit,
+  so a correction is always an ISBN.
   """
-  @spec parse(String.t()) :: {:ok, String.t()} | {:error, :not_isbn | CheckDigitError.t()}
-  def parse(input) when is_binary(input) do
-    cleaned = clean(input)
-
-    cond do
-      isbn13_shaped?(cleaned) ->
-        first12 = binary_part(cleaned, 0, 12)
-        expected = check_digit_13_unchecked(first12)
-
-        if binary_part(cleaned, 12, 1) == expected do
-          {:ok, cleaned}
-        else
-          corrected = first12 <> expected
-          {:error, %CheckDigitError{given: cleaned, corrected: corrected, isbn13: corrected}}
-        end
-
-      isbn10_shaped?(cleaned) ->
-        first9 = binary_part(cleaned, 0, 9)
-        expected10 = check_digit_10_unchecked(first9)
-        prefix12 = "978" <> first9
-        isbn13 = prefix12 <> check_digit_13_unchecked(prefix12)
-
-        if binary_part(cleaned, 9, 1) == expected10 do
-          {:ok, isbn13}
-        else
-          corrected10 = first9 <> expected10
-          {:error, %CheckDigitError{given: cleaned, corrected: corrected10, isbn13: isbn13}}
-        end
-
-      true ->
-        {:error, :not_isbn}
-    end
+  @spec parse(String.t()) ::
+          {:ok, String.t()} | {:error, :not_isbn | :unassigned | CheckDigitError.t()}
+  @spec parse(String.t(), Ranges.t()) ::
+          {:ok, String.t()} | {:error, :not_isbn | :unassigned | CheckDigitError.t()}
+  def parse(input, %Ranges{} = ranges \\ Ranges.default()) when is_binary(input) do
+    Ranges.parse(ranges, input)
   end
 
   @doc """
   Cleans `input` and returns its canonical 13-digit ISBN-13, raising
-  `Bookland.CheckDigitError` or `Bookland.InvalidISBNError` on invalid input.
+  `Bookland.InvalidISBNError`, `Bookland.UnassignedISBNError`, or `Bookland.CheckDigitError`
+  where `parse/2` returns an error.
   """
   @spec parse!(String.t()) :: String.t()
-  def parse!(input) when is_binary(input) do
-    case parse(input) do
-      {:ok, isbn13} -> isbn13
-      {:error, %CheckDigitError{} = err} -> raise err
-      {:error, :not_isbn} -> raise InvalidISBNError, input: input
-    end
+  @spec parse!(String.t(), Ranges.t()) :: String.t()
+  def parse!(input, %Ranges{} = ranges \\ Ranges.default()) when is_binary(input) do
+    Ranges.parse!(ranges, input)
   end
 
   @doc """
   Cleans and validates `input`, converting a valid ISBN-10 to its `978` ISBN-13
-  and returning a valid ISBN-13 as 13 digits. Returns `nil` for invalid shapes
-  or bad check digits.
+  and returning a valid ISBN-13 as 13 digits. Returns `nil` for invalid shapes,
+  unassigned ranges, or bad check digits.
   """
   @spec to_13(String.t()) :: String.t() | nil
-  def to_13(input) when is_binary(input) do
-    case parse(input) do
-      {:ok, isbn13} -> isbn13
-      {:error, _} -> nil
-    end
+  @spec to_13(String.t(), Ranges.t()) :: String.t() | nil
+  def to_13(input, %Ranges{} = ranges \\ Ranges.default()) when is_binary(input) do
+    Ranges.to_13(ranges, input)
   end
 
   @doc """
   Cleans and validates `input`, converting a valid `978` ISBN-13 to its
   10-character ISBN-10 and returning a valid ISBN-10 as 10 characters. Returns
-  `nil` for `979` ISBNs, invalid shapes, or bad check digits.
+  `nil` for `979` ISBNs, invalid shapes, unassigned ranges, or bad check digits.
   """
   @spec to_10(String.t()) :: String.t() | nil
-  def to_10(input) when is_binary(input) do
-    cleaned = clean(input)
-
-    cond do
-      isbn10_shaped?(cleaned) and
-          check_digit_10_unchecked(binary_part(cleaned, 0, 9)) == binary_part(cleaned, 9, 1) ->
-        cleaned
-
-      isbn13_shaped?(cleaned) and binary_part(cleaned, 0, 3) == "978" and
-          check_digit_13_unchecked(binary_part(cleaned, 0, 12)) == binary_part(cleaned, 12, 1) ->
-        first9 = binary_part(cleaned, 3, 9)
-        first9 <> check_digit_10_unchecked(first9)
-
-      true ->
-        nil
-    end
+  @spec to_10(String.t(), Ranges.t()) :: String.t() | nil
+  def to_10(input, %Ranges{} = ranges \\ Ranges.default()) when is_binary(input) do
+    Ranges.to_10(ranges, input)
   end
 
   @doc """
@@ -248,7 +229,8 @@ defmodule Bookland do
 
   @doc """
   Parses and validates `input`, then decodes its structural segments against
-  `Bookland.Ranges.default/0`. Returns `nil` for invalid inputs or bad check digits.
+  `Bookland.Ranges.default/0`. Returns `nil` for invalid shapes, unassigned ranges,
+  or bad check digits.
   """
   @spec decode(String.t()) :: ISBN.t() | nil
   def decode(input) when is_binary(input) do
@@ -257,7 +239,7 @@ defmodule Bookland do
 
   @doc """
   Parses and validates `input`, then decodes its structural segments against
-  `ranges`. Returns `nil` for invalid inputs or bad check digits.
+  `ranges`. Returns `nil` for invalid shapes, unassigned ranges, or bad check digits.
   """
   @spec decode(String.t(), Ranges.t()) :: ISBN.t() | nil
   def decode(input, %Ranges{} = ranges) when is_binary(input) do

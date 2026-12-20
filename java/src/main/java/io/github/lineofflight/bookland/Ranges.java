@@ -12,8 +12,8 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Immutable snapshot of the International ISBN Agency range table, used to hyphenate and decode
- * ISBNs.
+ * Immutable snapshot of the International ISBN Agency range table, used to validate, parse,
+ * convert, hyphenate, and decode ISBNs.
  *
  * <p>{@link #defaultRanges()} returns the snapshot embedded in the library. {@link
  * #fromJson(String)} and {@link #fromFile(Path)} load a newer {@code ranges.json} without touching
@@ -24,9 +24,7 @@ public final class Ranges {
 
   private record Entry(String name, List<Rule> rules) {}
 
-  private record Parts(String group, String groupName, String registrant, String publication) {
-    static final Parts UNASSIGNED = new Parts(null, null, null, null);
-  }
+  private record Parts(String group, String groupName, String registrant, String publication) {}
 
   private static final class Default {
     static final Ranges INSTANCE = load();
@@ -175,7 +173,7 @@ public final class Ranges {
       return c;
     }
     Parts parts = parts(first12);
-    if (parts.publication() == null) {
+    if (parts == null) {
       return c;
     }
     String hyphenated =
@@ -185,16 +183,125 @@ public final class Ranges {
   }
 
   /**
+   * Cleans {@code input} and reports whether it is a valid ISBN-10: one with the right check digit,
+   * inside a range this range table lists as assigned.
+   *
+   * @param input text to check
+   * @return whether the input is a valid ISBN-10
+   */
+  public boolean valid10(String input) {
+    return isValid10(Bookland.clean(input));
+  }
+
+  /**
+   * Cleans {@code input} and reports whether it is a valid {@code 978} or {@code 979} ISBN-13: one
+   * with the right check digit, inside a range this range table lists as assigned.
+   *
+   * @param input text to check
+   * @return whether the input is a valid ISBN-13
+   */
+  public boolean valid13(String input) {
+    return isValid13(Bookland.clean(input));
+  }
+
+  /**
+   * Cleans {@code input} and reports whether it is a valid ISBN-10 or ISBN-13: one with the right
+   * check digit, inside a range this range table lists as assigned.
+   *
+   * @param input text to check
+   * @return whether the input is a valid ISBN
+   */
+  public boolean valid(String input) {
+    String c = Bookland.clean(input);
+    return isValid10(c) || isValid13(c);
+  }
+
+  /**
+   * Cleans {@code input} and returns its canonical 13-digit ISBN-13. Bad check digits are never
+   * silently fixed, and a correction is only reported for a number inside an assigned range.
+   *
+   * @param input an ISBN-10 or ISBN-13, optionally labelled and hyphenated
+   * @return the canonical ISBN-13
+   * @throws InvalidIsbnException if the input is not shaped like an ISBN
+   * @throws UnassignedIsbnException if the input is outside the ranges this range table lists as
+   *     assigned
+   * @throws InvalidCheckDigitException if the input is inside an assigned range but its check digit
+   *     is wrong
+   */
+  public String parse(String input) {
+    String c = Bookland.clean(input);
+    if (Bookland.isIsbn13Shaped(c)) {
+      if (parts(c.substring(0, 12)) == null) {
+        throw new UnassignedIsbnException();
+      }
+      String isbn13 = c.substring(0, 12) + Bookland.checkChar13(c);
+      if (!isbn13.equals(c)) {
+        throw new InvalidCheckDigitException(c, isbn13, isbn13);
+      }
+      return c;
+    }
+    if (Bookland.isIsbn10Shaped(c)) {
+      String isbn13 = "978" + c.substring(0, 9);
+      if (parts(isbn13) == null) {
+        throw new UnassignedIsbnException();
+      }
+      isbn13 += Bookland.checkChar13(isbn13);
+      String corrected = c.substring(0, 9) + Bookland.checkChar10(c, 0);
+      if (!corrected.equals(c)) {
+        throw new InvalidCheckDigitException(c, corrected, isbn13);
+      }
+      return isbn13;
+    }
+    throw new InvalidIsbnException();
+  }
+
+  /**
+   * Converts a valid ISBN-10 to its {@code 978} ISBN-13, or returns a valid ISBN-13 cleaned, using
+   * this range table.
+   *
+   * @param input an ISBN-10 or ISBN-13
+   * @return the ISBN-13, or empty for invalid shapes, unassigned ranges, or bad check digits
+   */
+  public Optional<String> to13(String input) {
+    String c = Bookland.clean(input);
+    if (isValid13(c)) {
+      return Optional.of(c);
+    }
+    if (isValid10(c)) {
+      String first12 = "978" + c.substring(0, 9);
+      return Optional.of(first12 + Bookland.checkChar13(first12));
+    }
+    return Optional.empty();
+  }
+
+  /**
+   * Converts a valid {@code 978} ISBN-13 to its ISBN-10, or returns a valid ISBN-10 cleaned, using
+   * this range table.
+   *
+   * @param input an ISBN-10 or ISBN-13
+   * @return the ISBN-10, or empty for {@code 979} ISBNs, invalid shapes, unassigned ranges, or bad
+   *     check digits
+   */
+  public Optional<String> to10(String input) {
+    String c = Bookland.clean(input);
+    if (isValid10(c)) {
+      return Optional.of(c);
+    }
+    if (isValid13(c) && c.startsWith("978")) {
+      return Optional.of(c.substring(3, 12) + Bookland.checkChar10(c, 3));
+    }
+    return Optional.empty();
+  }
+
+  /**
    * Parses {@code input} and decodes its canonical ISBN-13 against this range table.
    *
    * @param input an ISBN-10 or ISBN-13
-   * @return the decoded ISBN, or empty for non-ISBN inputs and bad check digits
+   * @return the decoded ISBN, or empty for non-ISBN inputs, unassigned ranges, and bad check digits
    */
   public Optional<Isbn> decode(String input) {
-    String isbn13;
-    try {
-      isbn13 = Bookland.parse(input);
-    } catch (BooklandException e) {
+    String isbn13 = to13(input).orElse(null);
+    if (isbn13 == null) {
       return Optional.empty();
     }
     String prefix = isbn13.substring(0, 3);
@@ -202,41 +309,45 @@ public final class Ranges {
     String isbn10 =
         prefix.equals("978") ? isbn13.substring(3, 12) + Bookland.checkChar10(isbn13, 3) : null;
     Parts parts = parts(isbn13.substring(0, 12));
-    boolean assigned = parts.publication() != null;
-    String hyphenated =
-        assigned
-            ? prefix + "-" + parts.group() + "-" + parts.registrant() + "-" + parts.publication()
-                + "-" + checkDigit
-            : isbn13;
     return Optional.of(
         new Isbn(
             isbn13,
             isbn10,
-            hyphenated,
+            prefix + "-" + parts.group() + "-" + parts.registrant() + "-" + parts.publication()
+                + "-" + checkDigit,
             prefix,
             parts.group(),
             parts.groupName(),
             parts.registrant(),
             parts.publication(),
             checkDigit,
-            assigned,
             Bookland.language(isbn13).orElse(null)));
   }
 
+  private boolean isValid10(String c) {
+    return Bookland.hasCheckDigit10(c) && parts("978" + c.substring(0, 9)) != null;
+  }
+
+  private boolean isValid13(String c) {
+    return Bookland.hasCheckDigit13(c) && parts(c.substring(0, 12)) != null;
+  }
+
+  // Splits the first twelve digits of an ISBN-13, or returns null when they are unassigned: outside
+  // every group and registrant range, or leaving no publication digit.
   private Parts parts(String first12) {
     List<Rule> prefixRules = prefixes.get(first12.substring(0, 3));
     if (prefixRules == null) {
-      return Parts.UNASSIGNED;
+      return null;
     }
     String group = match(prefixRules, first12.substring(3));
     Entry entry = group == null ? null : groups.get(first12.substring(0, 3) + "-" + group);
     if (entry == null) {
-      return Parts.UNASSIGNED;
+      return null;
     }
     String rest = first12.substring(3 + group.length());
     String registrant = match(entry.rules(), rest);
     if (registrant == null || registrant.length() >= rest.length()) {
-      return new Parts(group, entry.name(), null, null);
+      return null;
     }
     return new Parts(group, entry.name(), registrant, rest.substring(registrant.length()));
   }
