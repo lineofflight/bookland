@@ -72,12 +72,14 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: write
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v5
         with:
           name: ranges-update
       - env:
+          GH_TOKEN: ${{ github.token }}
           TAGS: >-
             ${{ needs.update.outputs.go_tag }}
             ${{ needs.update.outputs.ruby_tag }}
@@ -94,28 +96,5 @@ jobs:
           git commit -am "Update ISBN ranges"
           for tag in $TAGS; do git tag "$tag"; done
           git push --atomic origin HEAD:main $TAGS
-
-  publish:
-    needs: [update, release]
-    uses: ./.github/workflows/publish.yml
-    secrets: inherit
-    permissions:
-      contents: read
-      id-token: write
-    with:
-      go: true
-      go_tag: ${{ needs.update.outputs.go_tag }}
-      ruby: true
-      ruby_tag: ${{ needs.update.outputs.ruby_tag }}
-      python: true
-      python_tag: ${{ needs.update.outputs.python_tag }}
-      js: true
-      js_tag: ${{ needs.update.outputs.js_tag }}
-      rust: true
-      rust_tag: ${{ needs.update.outputs.rust_tag }}
-      elixir: true
-      elixir_tag: ${{ needs.update.outputs.elixir_tag }}
-      java: true
-      java_tag: ${{ needs.update.outputs.java_tag }}
-      dotnet: true
-      dotnet_tag: ${{ needs.update.outputs.dotnet_tag }}
+          # Tags pushed with GITHUB_TOKEN start no workflows, so dispatch publish.yml.
+          for tag in $TAGS; do gh workflow run publish.yml --ref "$tag"; done
