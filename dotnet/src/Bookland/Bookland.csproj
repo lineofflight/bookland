@@ -12,7 +12,7 @@
     <PackageId>Bookland</PackageId>
     <Version>2.0.0</Version>
     <Authors>Hakan Ensari</Authors>
-    <Description>Immutable, offline ISBN-10 and ISBN-13 library</Description>
+    <Description>Validate, convert, and hyphenate ISBNs offline, using the official ISBN ranges</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://github.com/lineofflight/bookland</PackageProjectUrl>
     <RepositoryUrl>https://github.com/lineofflight/bookland</RepositoryUrl>

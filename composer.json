@@ -1,6 +1,6 @@
 {
     "name": "lineofflight/bookland",
-    "description": "Immutable, offline ISBN-10 and ISBN-13 library",
+    "description": "Validate, convert, and hyphenate ISBNs offline, using the official ISBN ranges",
     "type": "library",
     "license": "MIT",
     "keywords": [

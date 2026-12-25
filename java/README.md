@@ -1,6 +1,6 @@
 # Bookland for Java
 
-Immutable, offline ISBN-10 and ISBN-13 library for Java 17+ and other JVM languages, including Kotlin, Scala, Clojure, and Android. Bookland has zero runtime dependencies and embeds a snapshot of the International ISBN Agency range table for offline validation, hyphenation, and structural decoding, with an explicit JSON loader when you want to supply a newer snapshot without mutating global state.
+Validate, convert, and hyphenate ISBNs offline, using the official ISBN ranges. For Java 17+ and other JVM languages, including Kotlin, Scala, Clojure, and Android. Bookland has zero runtime dependencies and embeds a snapshot of the International ISBN Agency range table for offline validation, hyphenation, and structural decoding, with an explicit JSON loader when you want to supply a newer snapshot without mutating global state.
 
 For live book metadata, edition records, and library catalogue lookups, see [isbn.io](https://isbn.io).
 

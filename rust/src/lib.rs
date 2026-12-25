@@ -1,4 +1,4 @@
-//! Immutable, offline ISBN-10 and ISBN-13 library.
+//! Validate, convert, and hyphenate ISBNs offline, using the official ISBN ranges.
 //!
 //! `bookland` provides pure ISBN cleaning, check-digit calculation, validation,
 //! parsing, ISBN-10/ISBN-13 conversion, International ISBN Agency range-based
