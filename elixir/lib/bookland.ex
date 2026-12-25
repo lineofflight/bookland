@@ -1,6 +1,6 @@
 defmodule Bookland do
   @moduledoc """
-  Immutable, offline ISBN-10 and ISBN-13 library.
+  Validate, convert, and hyphenate ISBNs offline, using the official ISBN ranges.
 
   Bookland handles pure ISBN operations: cleaning, check digits, validation,
   parsing, ISBN-10/ISBN-13 conversion, range-based hyphenation, structural

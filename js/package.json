@@ -1,7 +1,7 @@
 {
   "name": "@lineofflight/bookland",
   "version": "2.0.0",
-  "description": "Immutable, offline ISBN-10 and ISBN-13 library",
+  "description": "Validate, convert, and hyphenate ISBNs offline, using the official ISBN ranges",
   "license": "MIT",
   "author": "Hakan Ensari <hakanensari@gmail.com>",
   "homepage": "https://github.com/lineofflight/bookland",

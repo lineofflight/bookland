@@ -1,6 +1,6 @@
 # Bookland for Go
 
-Immutable, offline ISBN-10 and ISBN-13 library for Go 1.24+. Bookland embeds a snapshot of the International ISBN Agency range table for offline hyphenation and structural decoding, with an explicit JSON loader when you want to supply a newer snapshot without mutating global state.
+Validate, convert, and hyphenate ISBNs offline in Go 1.24+, using the official ISBN ranges. Bookland embeds a snapshot of the International ISBN Agency range table for offline hyphenation and structural decoding, with an explicit JSON loader when you want to supply a newer snapshot without mutating global state.
 
 For live book metadata, edition records, and library catalogue lookups, see [isbn.io](https://isbn.io).
 

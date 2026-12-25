@@ -1,6 +1,6 @@
-// Package bookland is an immutable, offline ISBN-10 and ISBN-13 library. It
-// cleans, validates, parses, converts, hyphenates, and decodes identifiers with
-// zero external dependencies.
+// Package bookland validates, converts, and hyphenates ISBNs offline, using the
+// official ISBN ranges. It also cleans, parses, and decodes ISBN-10 and ISBN-13
+// identifiers, with zero external dependencies.
 //
 // An immutable snapshot of the International ISBN Agency range table
 // (ranges.json) is embedded at compile time and exposed via [Default]. The

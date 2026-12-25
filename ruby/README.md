@@ -1,6 +1,6 @@
 # Bookland for Ruby
 
-Immutable, offline ISBN-10 and ISBN-13 library for Ruby 3.2+. Bookland ships an embedded snapshot of the International ISBN Agency range table for offline hyphenation and structural decoding, with an explicit JSON loader when you want to supply a newer snapshot without mutating global state.
+Validate, convert, and hyphenate ISBNs offline in Ruby 3.2+, using the official ISBN ranges. Bookland ships an embedded snapshot of the International ISBN Agency range table for offline hyphenation and structural decoding, with an explicit JSON loader when you want to supply a newer snapshot without mutating global state.
 
 For live book metadata, edition records, and library catalogue lookups, see [isbn.io](https://isbn.io).
 

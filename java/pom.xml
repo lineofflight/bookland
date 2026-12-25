@@ -10,7 +10,7 @@
   <packaging>jar</packaging>
 
   <name>Bookland</name>
-  <description>Immutable, offline ISBN-10 and ISBN-13 library</description>
+  <description>Validate, convert, and hyphenate ISBNs offline, using the official ISBN ranges</description>
   <url>https://github.com/lineofflight/bookland</url>
 
   <licenses>

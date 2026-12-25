@@ -1,6 +1,6 @@
 # Bookland
 
-Immutable, offline ISBN-10 and ISBN-13 library across nine languages: Go, Ruby, Python, JavaScript/TypeScript, Rust, Elixir, Java, C#/.NET, and PHP.
+Validate, convert, and hyphenate ISBNs offline, using the official ISBN ranges. Available for nine languages: Go, Ruby, Python, JavaScript/TypeScript, Rust, Elixir, Java, C#/.NET, and PHP.
 
 Every implementation ships an embedded snapshot of the International ISBN Agency's range table ([`ranges.json`](ranges.json)), runs entirely offline with no runtime dependencies or mutable global state, and passes the shared conformance suite in [`spec/tests.json`](spec/tests.json). An explicit JSON loader lets callers supply a fresher `ranges.json` snapshot without mutating the embedded default.
 
