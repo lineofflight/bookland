@@ -4,7 +4,7 @@ Validate, convert, and hyphenate ISBNs offline, using the official ISBN ranges. 
 
 Every implementation ships an embedded snapshot of the International ISBN Agency's range table ([`ranges.json`](ranges.json)), runs entirely offline with no runtime dependencies or mutable global state, and passes the shared conformance suite in [`spec/tests.json`](spec/tests.json). An explicit JSON loader lets callers supply a fresher `ranges.json` snapshot without mutating the embedded default.
 
-For live book metadata, edition records, and library catalogue lookups, see [isbn.io](https://isbn.io).
+Bookland powers the ISBN checks on [isbn.io](https://isbn.io), an open ISBN database with live book metadata, edition records, and library catalogue lookups.
 
 ## Capabilities
 

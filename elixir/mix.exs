@@ -10,7 +10,8 @@ defmodule Bookland.MixProject do
       version: @version,
       elixir: "~> 1.18",
       start_permanent: Mix.env() == :prod,
-      description: "Validate, convert, and hyphenate ISBNs offline, using the official ISBN ranges",
+      description:
+        "Validate, convert, and hyphenate ISBNs offline, using the official ISBN ranges",
       source_url: @source_url,
       homepage_url: @source_url,
       package: package(),
